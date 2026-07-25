@@ -46,7 +46,10 @@ export interface Episode {
 export interface PluginSettings {
     tmdbApiKey: string;
     tmdbLanguage: string;
+    uiLanguage: UiLanguage;
     defaultSaveFolder: string;
+    gameLogPath: string;
+    bookLogPath: string;
     sortBy: SortBy;
     subHeadingStyle: SubHeadingStyle;
     posterCacheEnabled: boolean;
@@ -70,6 +73,8 @@ export enum SubHeadingStyle {
     HEADING = 'heading',
     BOLD = 'bold'
 }
+
+export type UiLanguage = 'auto' | 'zh-CN' | 'en-US';
 
 export interface TMDBSearchResult {
     id: number;
@@ -139,7 +144,10 @@ export interface TMDBEpisode {
 export const DEFAULT_SETTINGS: PluginSettings = {
     tmdbApiKey: '',
     tmdbLanguage: 'zh-CN',
-    defaultSaveFolder: 'MovieLog',
+    uiLanguage: 'auto',
+    defaultSaveFolder: 'Media/Movie Tracker/MovieLog',
+    gameLogPath: 'Media/Game Tracker/GameLog/gamelog.json',
+    bookLogPath: 'Media/Book Tracker/BookLog/booklog.json',
     sortBy: SortBy.WATCH_DATE,
     subHeadingStyle: SubHeadingStyle.BOLD,
     posterCacheEnabled: false

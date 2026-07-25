@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.0] - 2026-07-25
+
+### 新增
+
+- Fork MovieLog as MediaLog with an independent plugin ID.
+- Add top-level tabs for 影视, 游戏, and 书籍.
+- Add JSON-backed game and book card wall data sources.
+- Add mode-aware filters for year, category/platform/type, status, and sorting.
+- Add game playtime display and book published-date display.
+- Add interface i18n for Simplified Chinese and English.
+
 ## [0.8.3] - 2026-06-13
 
 ### 修复

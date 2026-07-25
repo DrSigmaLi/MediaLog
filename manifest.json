@@ -1,9 +1,9 @@
 {
-	"id": "movielog",
-	"name": "MovieLog",
-	"version": "0.8.3",
+	"id": "medialog",
+	"name": "MediaLog",
+	"version": "0.1.0",
 	"minAppVersion": "1.7.2",
-	"description": "Log your movie and TV show watching history with TMDB integration.",
-	"author": "tinazz",
+	"description": "Track movies, TV shows, games, and books in a unified Obsidian card wall.",
+	"author": "DrSigmaLi",
 	"isDesktopOnly": true
 }

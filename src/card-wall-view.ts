@@ -1,88 +1,107 @@
-import { ItemView, WorkspaceLeaf, TFile } from 'obsidian';
+/* eslint-disable obsidianmd/ui/sentence-case */
+import { ItemView, Menu, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
 import { PluginSettings, SortBy } from './types';
+import { resolveUiLanguage, t } from './i18n';
 
-export const VIEW_TYPE_MOVIELOG = 'movielog-wall';
+export const VIEW_TYPE_MEDIALOG = 'medialog-wall';
+
+type MediaMode = 'media' | 'games' | 'books';
+type RecordType = 'movie' | 'tv' | 'anime' | 'game' | 'book';
+type SortDirection = 'asc' | 'desc';
 
 interface ParsedRecord {
-    type: 'movie' | 'tv';
-    title: string;
-    tmdb_id: number;
-    poster: string;
-    genres: string[];
-    tmdb_rating: number;
-    release_date: string;
-    tmdb_link: string;
-    duration: number;
-    season_number?: number;
-    season_name?: string;
-    episode_count?: number;
-    watch_date: string | null;
-    watch_status: string;
-    personal_rating: number | null;
-    year: string;
-    overview: string;
-    watch_platform: string | null;
-    review: string | null;
+	type: RecordType;
+	title: string;
+	poster: string;
+	genres: string[];
+	tmdb_rating: number;
+	release_date: string;
+	tmdb_link: string;
+	duration: number;
+	season_number?: number;
+	season_name?: string;
+	episode_count?: number;
+	watch_date: string | null;
+	watch_status: string;
+	personal_rating: number | null;
+	year: string;
+	overview: string;
+	watch_platform: string | null;
+	review: string | null;
+	category: string;
+	source_note?: string;
+	en_name?: string;
+	playtime_hours?: number;
+	total_pages?: number;
+	current_page?: number;
+	published_date?: string;
 }
 
 interface CacheEntry {
-    mtime: number;
-    records: ParsedRecord[];
+	mtime: number;
+	records: ParsedRecord[];
 }
 
 const COLOR_THEMES = ['pink', 'blue', 'green', 'peach'];
+const MODES: { id: MediaMode; labelKey: 'tabs.media' | 'tabs.games' | 'tabs.books' }[] = [
+	{ id: 'media', labelKey: 'tabs.media' },
+	{ id: 'games', labelKey: 'tabs.games' },
+	{ id: 'books', labelKey: 'tabs.books' }
+];
 
-export class MovieLogView extends ItemView {
-    private settings: PluginSettings;
-    private resizeObserver: ResizeObserver | null = null;
-    private allRecords: ParsedRecord[] = [];
-    private fileCache = new Map<string, CacheEntry>();
-    private refreshTimer: number | null = null;
-    private static readonly REFRESH_DEBOUNCE_MS = 300;
-    private selectedYear: string | null = null;
-    private static readonly BREAKPOINT = 580;
+export class MediaLogView extends ItemView {
+	private settings: PluginSettings;
+	private resizeObserver: ResizeObserver | null = null;
+	private allRecords: ParsedRecord[] = [];
+	private fileCache = new Map<string, CacheEntry>();
+	private jsonCache = new Map<string, CacheEntry>();
+	private refreshTimer: number | null = null;
+	private static readonly REFRESH_DEBOUNCE_MS = 300;
+	private static readonly BREAKPOINT = 580;
+	private static readonly COMPACT_FILTER_COUNT_BREAKPOINT = 1000;
+	private selectedMode: MediaMode = 'media';
+	private selectedYear: string | null = null;
+	private selectedCategory: string | null = null;
+	private selectedStatus: string | null = null;
+	private selectedSort: SortBy = SortBy.WATCH_DATE;
+	private selectedSortDirection: SortDirection = 'desc';
+	private compactFilterCounts = false;
 
-    constructor(leaf: WorkspaceLeaf, settings: PluginSettings) {
-        super(leaf);
-        this.settings = settings;
-    }
+	constructor(leaf: WorkspaceLeaf, settings: PluginSettings) {
+		super(leaf);
+		this.settings = settings;
+		this.selectedSort = settings.sortBy;
+	}
 
-    getViewType(): string {
-        return VIEW_TYPE_MOVIELOG;
-    }
+	getViewType(): string {
+		return VIEW_TYPE_MEDIALOG;
+	}
 
-    getDisplayText(): string {
-        return 'MovieLog';
-    }
+	getDisplayText(): string {
+		return 'MediaLog';
+	}
 
-    getIcon(): string {
-        return 'film';
-    }
+	getIcon(): string {
+		return 'library';
+	}
 
-    async onOpen(): Promise<void> {
-        const container = this.containerEl.children[1] as HTMLElement | undefined;
-        if (!container) return;
-        container.empty();
+	async onOpen(): Promise<void> {
+		const container = this.containerEl.children[1] as HTMLElement | undefined;
+		if (!container) return;
+		container.empty();
+		await this.doRefresh();
+		this.setupResizeObserver(container);
+	}
 
-        await this.doRefresh();
-        this.setupResizeObserver(container);
-    }
-
-    async onClose(): Promise<void> {
-        this.cleanupResizeObserver();
-        if (this.refreshTimer !== null) {
-            window.clearTimeout(this.refreshTimer);
-            this.refreshTimer = null;
-        }
-        this.fileCache.clear();
-    }
-
-    private async doRefresh(): Promise<void> {
-        const container = this.containerEl.children[1] as HTMLElement | undefined;
-        if (!container) return;
-        this.allRecords = await this.loadAllRecords();
-        this.renderFilteredView(container);
-    }
+	async onClose(): Promise<void> {
+		this.cleanupResizeObserver();
+		if (this.refreshTimer !== null) {
+			window.clearTimeout(this.refreshTimer);
+			this.refreshTimer = null;
+		}
+		this.fileCache.clear();
+		this.jsonCache.clear();
+	}
 
 	refreshCards(): void {
 		if (this.refreshTimer !== null) {
@@ -91,222 +110,412 @@ export class MovieLogView extends ItemView {
 		this.refreshTimer = window.setTimeout(() => {
 			this.refreshTimer = null;
 			this.doRefresh().catch((error) => {
-				console.error('[MovieLog] 刷新卡片墙失败:', error);
+				console.error(`[MediaLog] ${t(this.settings, 'error.refreshWall')}:`, error);
 			});
-		}, MovieLogView.REFRESH_DEBOUNCE_MS);
+		}, MediaLogView.REFRESH_DEBOUNCE_MS);
 	}
 
-    private renderFilteredView(container: HTMLElement): void {
-        container.empty();
+	private async doRefresh(): Promise<void> {
+		const container = this.containerEl.children[1] as HTMLElement | undefined;
+		if (!container) return;
+		this.compactFilterCounts = container.clientWidth < MediaLogView.COMPACT_FILTER_COUNT_BREAKPOINT;
+		this.allRecords = await this.loadAllRecords();
+		this.renderFilteredView(container);
+	}
 
-        const filtered = this.selectedYear
-            ? this.allRecords.filter(r => r.year === this.selectedYear)
-            : this.allRecords;
+	private renderFilteredView(container: HTMLElement): void {
+		container.empty();
 
-        if (filtered.length === 0) {
-            const emptyState = container.createDiv({ cls: 'movielog-empty-state' });
-            emptyState.createEl('p', { text: '还没有观影记录' });
-            emptyState.createEl('p', { text: '使用命令面板添加你的第一部电影或剧集！' });
-            return;
-        }
+		let filtered = [...this.allRecords];
+		if (this.selectedYear) filtered = filtered.filter((record) => record.year === this.selectedYear);
+		if (this.selectedCategory) filtered = filtered.filter((record) => record.category === this.selectedCategory);
+		if (this.selectedStatus) filtered = filtered.filter((record) => this.getStatusGroup(record.watch_status) === this.selectedStatus);
 
-        this.sortRecords(filtered);
+		this.sortRecords(filtered);
 
-        const totalMovies = filtered.filter(r => r.type === 'movie').length;
-        const totalTvShows = filtered.filter(r => r.type === 'tv').length;
+		const header = container.createDiv({ cls: 'movielog-poster-header' });
+		const headerLeft = header.createDiv({ cls: 'movielog-header-left' });
+		const tabs = headerLeft.createDiv({ cls: 'movielog-mode-tabs' });
+		for (const mode of MODES) {
+			const tab = tabs.createEl('button', {
+				cls: `movielog-mode-tab ${this.selectedMode === mode.id ? 'is-active' : ''}`,
+				text: t(this.settings, mode.labelKey)
+			});
+			tab.addEventListener('click', () => {
+				this.selectedMode = mode.id;
+				this.selectedYear = null;
+				this.selectedCategory = null;
+				this.selectedStatus = null;
+				void this.doRefresh();
+			});
+		}
 
-        const header = container.createDiv({ cls: 'movielog-poster-header' });
+		headerLeft.createDiv({ cls: 'movielog-stats-sub', text: this.statsText(filtered) });
 
-        const headerLeft = header.createDiv({ cls: 'movielog-header-left' });
-        headerLeft.createDiv({
-            cls: 'movielog-stats-title',
-            text: this.selectedYear
-                ? `观影记录（${this.selectedYear}年）`
-                : '观影记录'
-        });
-        headerLeft.createDiv({
-            cls: 'movielog-stats-sub',
-            text: `统计：共 ${filtered.length} 部作品（电影 ${totalMovies} 部 ｜ 电视剧 ${totalTvShows} 部）`
-        });
+		const filters = header.createDiv({ cls: 'movielog-year-filter' });
+		this.renderSelect(filters, this.yearFilterLabel(), this.years(), this.selectedYear, (value) => {
+			this.selectedYear = value;
+			this.renderFilteredView(container);
+		});
+		this.renderSelect(filters, this.categoryFilterLabel(), this.categories(), this.selectedCategory, (value) => {
+			this.selectedCategory = value;
+			this.renderFilteredView(container);
+		});
+		this.renderSelect(filters, t(this.settings, 'filters.allStatus'), this.statuses(), this.selectedStatus, (value) => {
+			this.selectedStatus = value;
+			this.renderFilteredView(container);
+		});
+		this.renderSortSelect(filters, (value, direction) => {
+			this.selectedSort = value;
+			this.selectedSortDirection = direction;
+			this.renderFilteredView(container);
+		});
 
-        const yearFilter = header.createDiv({ cls: 'movielog-year-filter' });
-        const select = yearFilter.createEl('select');
+		if (filtered.length === 0) {
+			const emptyState = container.createDiv({ cls: 'movielog-empty-state' });
+			emptyState.createEl('p', { text: this.emptyText() });
+			return;
+		}
 
-        const years = [...new Set(this.allRecords.map(r => r.year).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+		const grid = container.createDiv({ cls: `movielog-poster-wall is-${this.selectedMode}` });
+		for (let i = 0; i < filtered.length; i++) {
+			this.renderPosterCard(grid, filtered[i]!, COLOR_THEMES[i % COLOR_THEMES.length]!);
+		}
+	}
 
-        select.createEl('option', { text: '全部年份', attr: { value: '' } });
-        if (!this.selectedYear) {
-            (select.options[0] as HTMLOptionElement).selected = true;
-        }
+	private renderSelect(
+		container: HTMLElement,
+		defaultLabel: string,
+		options: { value: string; label: string; count: number }[],
+		selectedValue: string | null,
+		onChange: (value: string | null) => void
+	): void {
+		const select = container.createEl('select');
+		const total = this.allRecords.length;
+		const unit = this.selectedMode === 'media' ? t(this.settings, 'units.media') : t(this.settings, 'units.item');
+		select.createEl('option', { text: `${defaultLabel}（${this.formatCount(total, unit)}）`, attr: { value: '' } });
+		for (const option of options) {
+			const item = select.createEl('option', {
+				text: `${option.label}（${this.formatCount(option.count, unit)}）`,
+				attr: { value: option.value }
+			});
+			if (option.value === selectedValue) item.selected = true;
+		}
+		select.value = selectedValue || '';
+		select.addEventListener('change', () => onChange(select.value || null));
+	}
 
-        for (const year of years) {
-            const count = this.allRecords.filter(r => r.year === year).length;
-            const option = select.createEl('option', {
-                text: `${year}（${count}部）`,
-                attr: { value: year }
-            });
-            if (year === this.selectedYear) {
-                option.selected = true;
-            }
-        }
+	private formatCount(count: number, unit: string): string {
+		if (resolveUiLanguage(this.settings.uiLanguage) !== 'en-US') return `${count}${unit}`;
+		return this.compactFilterCounts ? `${count}` : `${count} ${unit}`;
+	}
 
-        select.addEventListener('change', () => {
-            this.selectedYear = select.value || null;
-            this.renderFilteredView(container);
-        });
+	private renderSortSelect(container: HTMLElement, onChange: (value: SortBy, direction: SortDirection) => void): void {
+		const sortButton = container.createEl('button', {
+			cls: 'clickable-icon movielog-sort-menu-button',
+			attr: {
+				'aria-label': t(this.settings, 'sort.aria'),
+				title: t(this.settings, 'sort.title', { label: this.currentSortLabel() })
+			}
+		});
+		setIcon(sortButton, 'arrow-up-down');
+		const options = this.sortOptions();
 
-        const grid = container.createDiv({ cls: 'movielog-poster-wall' });
+		sortButton.addEventListener('click', (event) => {
+			const menu = new Menu();
+			for (const option of options) {
+				menu.addItem((item) => {
+					item
+						.setTitle(option.label)
+						.setChecked(option.value === this.selectedSort && option.direction === this.selectedSortDirection)
+						.onClick(() => onChange(option.value, option.direction));
+				});
+			}
+			menu.showAtMouseEvent(event);
+		});
+	}
 
-        for (let i = 0; i < filtered.length; i++) {
-            const record = filtered[i]!;
-            const colorTheme = COLOR_THEMES[i % COLOR_THEMES.length]!;
-            this.renderPosterCard(grid, record, colorTheme);
-        }
-    }
+	private sortOptions(): { value: SortBy; direction: SortDirection; label: string }[] {
+		const watchDate = this.selectedMode === 'games'
+			? t(this.settings, 'sort.watchDate.games')
+			: this.selectedMode === 'books'
+				? t(this.settings, 'sort.watchDate.books')
+				: t(this.settings, 'sort.watchDate.media');
+		const releaseDate = this.selectedMode === 'games'
+			? t(this.settings, 'sort.releaseDate.games')
+			: this.selectedMode === 'books'
+				? t(this.settings, 'sort.releaseDate.books')
+				: t(this.settings, 'sort.releaseDate.media');
+		const title = this.selectedMode === 'books' ? t(this.settings, 'sort.title.books') : t(this.settings, 'sort.title.media');
 
-    private async loadAllRecords(): Promise<ParsedRecord[]> {
-        const saveFolder = this.settings.defaultSaveFolder.replace(/^\/|\/$/g, '');
-        const files = this.app.vault.getFiles().filter(f =>
-            f.path.endsWith('.md')
-            && f.path.startsWith(saveFolder + '/')
-            && /^\d{4}$/.test(f.basename)
-        );
+		return [
+			{ value: SortBy.WATCH_DATE, direction: 'desc', label: `${watchDate}（${t(this.settings, 'sort.newToOld')}）` },
+			{ value: SortBy.WATCH_DATE, direction: 'asc', label: `${watchDate}（${t(this.settings, 'sort.oldToNew')}）` },
+			{ value: SortBy.RELEASE_DATE, direction: 'desc', label: `${releaseDate}（${t(this.settings, 'sort.newToOld')}）` },
+			{ value: SortBy.RELEASE_DATE, direction: 'asc', label: `${releaseDate}（${t(this.settings, 'sort.oldToNew')}）` },
+			{ value: SortBy.RATING, direction: 'desc', label: `${t(this.settings, 'sort.rating')}（${t(this.settings, 'sort.highToLow')}）` },
+			{ value: SortBy.RATING, direction: 'asc', label: `${t(this.settings, 'sort.rating')}（${t(this.settings, 'sort.lowToHigh')}）` },
+			{ value: SortBy.TITLE, direction: 'asc', label: `${title}（A-Z）` },
+			{ value: SortBy.TITLE, direction: 'desc', label: `${title}（Z-A）` }
+		];
+	}
 
-        const livePaths = new Set(files.map(f => f.path));
-        for (const path of [...this.fileCache.keys()]) {
-            if (!livePaths.has(path)) {
-                this.fileCache.delete(path);
-            }
-        }
+	private currentSortLabel(): string {
+		const current = this.sortOptions().find((option) =>
+			option.value === this.selectedSort && option.direction === this.selectedSortDirection
+		);
+		return current?.label || '排序方式';
+	}
+
+	private statsText(records: ParsedRecord[]): string {
+		if (this.selectedMode === 'media') {
+			const movies = records.filter((record) => record.type === 'movie').length;
+			const tv = records.filter((record) => record.type === 'tv').length;
+			const anime = records.filter((record) => record.type === 'anime').length;
+			return t(this.settings, 'stats.media', { total: records.length, movies, tv, anime });
+		}
+		if (this.selectedMode === 'games') return t(this.settings, 'stats.games', { total: records.length });
+		return t(this.settings, 'stats.books', { total: records.length });
+	}
+
+	private yearFilterLabel(): string {
+		if (this.selectedMode === 'media') return t(this.settings, 'filters.allReleaseYears');
+		if (this.selectedMode === 'games') return t(this.settings, 'filters.allPlayYears');
+		return t(this.settings, 'filters.allReadYears');
+	}
+
+	private categoryFilterLabel(): string {
+		if (this.selectedMode === 'media') return t(this.settings, 'filters.allCategories');
+		if (this.selectedMode === 'games') return t(this.settings, 'filters.allPlatforms');
+		return t(this.settings, 'filters.allTypes');
+	}
+
+	private emptyText(): string {
+		if (this.selectedMode === 'media') return t(this.settings, 'empty.media');
+		if (this.selectedMode === 'games') return t(this.settings, 'empty.games');
+		return t(this.settings, 'empty.books');
+	}
+
+	private years(): { value: string; label: string; count: number }[] {
+		return this.countBy((record) => record.year || '未知年份')
+			.sort((a, b) => b.value.localeCompare(a.value));
+	}
+
+	private categories(): { value: string; label: string; count: number }[] {
+		return this.countBy((record) => record.category || this.defaultCategory(record))
+			.sort((a, b) => a.label.localeCompare(b.label, 'zh-CN'));
+	}
+
+	private statuses(): { value: string; label: string; count: number }[] {
+		return this.countBy((record) => this.getStatusGroup(record.watch_status));
+	}
+
+	private countBy(selector: (record: ParsedRecord) => string): { value: string; label: string; count: number }[] {
+		const counts = new Map<string, number>();
+		for (const record of this.allRecords) {
+			const value = selector(record);
+			counts.set(value, (counts.get(value) || 0) + 1);
+		}
+		return [...counts.entries()].map(([value, count]) => ({ value, label: value, count }));
+	}
+
+	private async loadAllRecords(): Promise<ParsedRecord[]> {
+		if (this.selectedMode === 'games') return this.loadJsonRecords(this.settings.gameLogPath, 'game');
+		if (this.selectedMode === 'books') return this.loadJsonRecords(this.settings.bookLogPath, 'book');
+		return this.loadMovieLogRecords();
+	}
+
+	private async loadJsonRecords(filePath: string, fallbackType: 'game' | 'book'): Promise<ParsedRecord[]> {
+		const normalizedPath = filePath.replace(/^\/|\/$/g, '');
+		const file = this.app.vault.getAbstractFileByPath(normalizedPath);
+		if (!(file instanceof TFile)) return [];
+		const cached = this.jsonCache.get(file.path);
+		if (cached && cached.mtime === file.stat.mtime) return cached.records;
+		try {
+			const content = await this.app.vault.read(file);
+			const rawRecords = JSON.parse(content) as Record<string, unknown>[];
+			const records = rawRecords.map((raw) => this.normalizeJsonRecord(raw, fallbackType));
+			this.jsonCache.set(file.path, { mtime: file.stat.mtime, records });
+			return records;
+		} catch (error) {
+			console.error(`[MediaLog] ${t(this.settings, 'error.readJson')}: ${normalizedPath}`, error);
+			return [];
+		}
+	}
+
+	private normalizeJsonRecord(raw: Record<string, unknown>, fallbackType: 'game' | 'book'): ParsedRecord {
+		const type = (safeString(raw.type) || fallbackType) as RecordType;
+		const watchDate = stringOrNull(raw.watch_date);
+		const releaseDate = safeString(raw.release_date);
+		const publishedDate = safeString(raw.published_date);
+		return {
+			type,
+			title: safeString(raw.title),
+			poster: safeString(raw.poster),
+			genres: Array.isArray(raw.genres) ? raw.genres.map(String).filter(Boolean) : [],
+			tmdb_rating: numberOrZero(raw.tmdb_rating),
+			release_date: type === 'book' ? (publishedDate || releaseDate) : releaseDate,
+			tmdb_link: safeString(raw.tmdb_link) || safeString(raw.steam_store_url) || safeString(raw.book_google_info_link),
+			duration: numberOrZero(raw.duration),
+			watch_date: watchDate,
+			watch_status: safeString(raw.watch_status) || (type === 'book' ? '待读' : '待玩'),
+			personal_rating: nullableNumber(raw.personal_rating),
+			year: type === 'book'
+				? (safeString(raw.year) || yearFromDate(watchDate))
+				: (safeString(raw.year) || yearFromDate(watchDate || releaseDate || publishedDate)),
+			overview: safeString(raw.overview) || safeString(raw.description),
+			watch_platform: stringOrNull(raw.watch_platform || raw.platform),
+			review: stringOrNull(raw.review),
+			category: safeString(raw.category) || (type === 'game' ? safeString(raw.platform) || '游戏' : '书籍'),
+			source_note: safeString(raw.source_note),
+			en_name: safeString(raw.en_name),
+			playtime_hours: nullableNumber(raw.playtime_hours) || 0,
+			total_pages: numberOrZero(raw.total_pages),
+			current_page: numberOrZero(raw.current_page),
+			published_date: publishedDate
+		};
+	}
+
+	private async loadMovieLogRecords(): Promise<ParsedRecord[]> {
+		const saveFolder = this.settings.defaultSaveFolder.replace(/^\/|\/$/g, '');
+		const files = this.app.vault.getFiles().filter((file) =>
+			file.path.endsWith('.md')
+			&& file.path.startsWith(saveFolder + '/')
+			&& /^\d{4}$/.test(file.basename)
+		);
+
+		const livePaths = new Set(files.map((file) => file.path));
+		for (const path of [...this.fileCache.keys()]) {
+			if (!livePaths.has(path)) this.fileCache.delete(path);
+		}
 
 		const results = await Promise.all(files.map(async (file) => {
 			try {
 				const cached = this.fileCache.get(file.path);
-				if (cached && cached.mtime === file.stat.mtime) {
-					return cached.records;
-				}
-				const year = file.basename;
+				if (cached && cached.mtime === file.stat.mtime) return cached.records;
 				const content = await this.app.vault.read(file);
-				const records = this.parseYearFileContent(content, year);
+				const records = this.parseYearFileContent(content, file.basename);
 				this.fileCache.set(file.path, { mtime: file.stat.mtime, records });
 				return records;
 			} catch (error) {
-				console.error(`[MovieLog] 读取年份文件失败: ${file.path}`, error);
+			console.error(`[MediaLog] ${t(this.settings, 'error.readYearFile')}: ${file.path}`, error);
 				return [];
 			}
 		}));
 
-        return results.flat();
-    }
+		return results.flat();
+	}
 
-    private parseYearFileContent(content: string, year: string): ParsedRecord[] {
-        const records: ParsedRecord[] = [];
-        const recordRegex = /## (.+?)\n\n([\s\S]*?)(?=\n## |$)/g;
-        let match;
+	private parseYearFileContent(content: string, fallbackYear: string): ParsedRecord[] {
+		const records: ParsedRecord[] = [];
+		const recordRegex = /## (.+?)\n\n([\s\S]*?)(?=\n## |$)/g;
+		let match;
 
-        while ((match = recordRegex.exec(content)) !== null) {
-            const rawTitle = match[1] || '';
-            const title = rawTitle.replace(/^[🎬📺]\s*/u, '');
-            const block = normalizeSectionHeaders(match[2] || '');
+		while ((match = recordRegex.exec(content)) !== null) {
+			const rawTitle = match[1] || '';
+			const title = rawTitle.replace(/^[🎬📺]\s*/u, '');
+			const block = normalizeSectionHeaders(match[2] || '');
+			const infoSectionMatch = block.match(/### (电影信息|本季信息)\n\n([\s\S]*?)(?=\n### |$)/);
+			if (!infoSectionMatch) continue;
 
-            const infoSectionMatch = block.match(/### (电影信息|本季信息)\n\n([\s\S]*?)(?=\n### |$)/);
-            if (!infoSectionMatch) continue;
+			const infoTitle = infoSectionMatch[1] || '';
+			const infoContent = infoSectionMatch[2] || '';
+			const type: RecordType = infoTitle === '电影信息' ? 'movie' : 'tv';
+			const posterMatch = infoContent.match(/!\[宣传海报\|\d+\]\((.*)\)/);
+			const poster = posterMatch ? posterMatch[1] || '' : '';
+			const fields = readBoldFields(infoContent);
+			const tmdbId = parseInt(fields['TMDB ID'] || '0', 10);
+			if (!title || tmdbId === 0) continue;
 
-            const infoTitle = infoSectionMatch[1] || '';
-            const infoContent = infoSectionMatch[2] || '';
-            const type: 'movie' | 'tv' = infoTitle === '电影信息' ? 'movie' : 'tv';
+			const tmdbLink = fields['TMDB链接'] || '';
+			const genresStr = fields['类型'] || '';
+			const tmdbRatingStr = type === 'movie' ? fields['评分'] : fields['剧评分'];
+			const tmdbRating = tmdbRatingStr ? parseFloat(tmdbRatingStr.replace(/[★☆\s]/g, '').split('/')[0] || '0') : 0;
+			const releaseDate = type === 'movie' ? (fields['上映日期'] || '') : (fields['播出年份'] || '');
+			const duration = type === 'movie' ? parseInt(fields['片长'] || '0', 10) : 0;
+			const overview = fields['剧情简介'] || fields['本季简介'] || '';
+			const watchSectionMatch = block.match(/### 我的观看记录\n\n([\s\S]*?)(?=\n### |$)/);
+			const watchFields = readBoldFields(watchSectionMatch ? watchSectionMatch[1] || '' : '');
+			const reviewMatch = block.match(/### (?:观后感|本季观感)\n\n([\s\S]*?)(?=\n---|$)/);
+			const category = type === 'movie' ? '电影' : detectTvCategory(block);
 
-            const posterMatch = infoContent.match(/!\[宣传海报\|\d+\]\((.*?)\)/);
-            const poster = posterMatch ? posterMatch[1] || '' : '';
+			const record: ParsedRecord = {
+				type: category === '动漫' ? 'anime' : type,
+				title: title.replace(/\s*\(.*?\)\s*$/, '').replace(/\s*-\s*第\d+季\s*$/, '').trim(),
+				poster,
+				genres: genresStr ? genresStr.split('、').map((genre) => genre.trim()).filter(Boolean) : [],
+				tmdb_rating: tmdbRating,
+				release_date: releaseDate,
+				tmdb_link: tmdbLink,
+				duration,
+				watch_date: watchFields['完成日期'] || null,
+				watch_status: watchFields['观看状态'] || '计划观看',
+				personal_rating: watchFields['我的评分'] ? parseFloat(watchFields['我的评分']) : null,
+				year: yearFromDate(releaseDate) || fallbackYear,
+				overview: overview.trim(),
+				watch_platform: watchFields['观看平台'] || null,
+				review: reviewMatch ? (reviewMatch[1] || '').trim() : null,
+				category
+			};
 
-            const fields: Record<string, string> = {};
-            const fieldRegex = /- \*\*(.+?)\*\*:\s*(.+)/g;
-            let fieldMatch;
-            while ((fieldMatch = fieldRegex.exec(infoContent)) !== null) {
-                fields[fieldMatch[1] || ''] = fieldMatch[2] || '';
-            }
+			if (type === 'tv') {
+				const seasonName = fields['季名'] || '';
+				const seasonNumMatch = seasonName.match(/(\d+)/);
+				record.season_number = seasonNumMatch ? parseInt(seasonNumMatch[1] || '0', 10) : 0;
+				record.season_name = seasonName;
+				record.episode_count = parseInt(fields['集数'] || '0', 10);
+			}
 
-            const tmdbId = parseInt(fields['TMDB ID'] || '0', 10);
-            if (!title || tmdbId === 0) continue;
+			records.push(record);
+		}
 
-            const tmdbLink = fields['TMDB链接'] || '';
-            const genresStr = fields['类型'] || '';
-            const tmdbRatingStr = type === 'movie' ? fields['评分'] : fields['剧评分'];
-            const tmdbRating = tmdbRatingStr ? parseFloat(tmdbRatingStr.replace(/[★☆\s]/g, '').split('/')[0] || '0') : 0;
-            const releaseDate = type === 'movie' ? (fields['上映日期'] || '') : (fields['播出年份'] || '');
-            const duration = type === 'movie' ? parseInt(fields['片长'] || '0', 10) : 0;
-            const overview = fields['剧情简介'] || fields['本季简介'] || '';
+		return records;
+	}
 
-            const watchSectionMatch = block.match(/### 我的观看记录\n\n([\s\S]*?)(?=\n### |$)/);
-            const watchContent = watchSectionMatch ? watchSectionMatch[1] || '' : '';
+	private getStatusGroup(status: string): string {
+		const value = (status || '').trim();
+		if (this.selectedMode === 'games') {
+			if (['已玩', 'Played', 'completed', '已完成', '已观看'].includes(value)) return t(this.settings, 'status.played');
+			if (['正在玩', 'Playing Now', 'playing', 'watching', '正在观看'].includes(value)) return t(this.settings, 'status.playing');
+			if (['待玩', 'To Play', 'planned', '计划', '待观看', '计划观看'].includes(value)) return t(this.settings, 'status.toPlay');
+			return value || t(this.settings, 'status.unfilled');
+		}
+		if (this.selectedMode === 'books') {
+			if (['已读', 'Read', 'completed', '已完成', '已观看'].includes(value)) return t(this.settings, 'status.read');
+			if (['阅读中', 'Reading', 'watching', '正在观看'].includes(value)) return t(this.settings, 'status.reading');
+			if (['待读', 'To Read', 'planned', '计划', '待观看', '计划观看'].includes(value)) return t(this.settings, 'status.toRead');
+			return value || t(this.settings, 'status.unfilled');
+		}
+		if (['已看完', '已完成', '看完', 'completed', '已观看'].includes(value)) return t(this.settings, 'status.watched');
+		if (['正在观看', 'watching'].includes(value)) return t(this.settings, 'status.watching');
+		if (['计划观看', '待观看', 'planned'].includes(value)) return t(this.settings, 'status.toWatch');
+		return value || t(this.settings, 'status.unfilled');
+	}
 
-            const watchFields: Record<string, string> = {};
-            const watchFieldRegex = /- \*\*(.+?)\*\*:\s*(.+)/g;
-            let watchFieldMatch;
-            while ((watchFieldMatch = watchFieldRegex.exec(watchContent)) !== null) {
-                watchFields[watchFieldMatch[1] || ''] = watchFieldMatch[2] || '';
-            }
+	private sortRecords(records: ParsedRecord[]): void {
+		const direction = this.selectedSortDirection === 'asc' ? 1 : -1;
+		switch (this.selectedSort) {
+			case SortBy.TITLE:
+				records.sort((a, b) => direction * a.title.localeCompare(b.title, 'zh-CN'));
+				break;
+			case SortBy.RATING:
+				records.sort((a, b) => direction * ((a.personal_rating || a.tmdb_rating) - (b.personal_rating || b.tmdb_rating)));
+				break;
+			case SortBy.RELEASE_DATE:
+				records.sort((a, b) => direction * a.release_date.localeCompare(b.release_date));
+				break;
+			case SortBy.WATCH_DATE:
+			default:
+				records.sort((a, b) => direction * (a.watch_date || '').localeCompare(b.watch_date || ''));
+				break;
+		}
+	}
 
-            const reviewMatch = block.match(/### (?:观后感|本季观感)\n\n([\s\S]*?)(?=\n---|$)/);
-
-            const record: ParsedRecord = {
-                type,
-                title: title.replace(/\s*\(.*?\)\s*$/, '').replace(/\s*-\s*第\d+季\s*$/, '').trim(),
-                tmdb_id: tmdbId,
-                poster,
-                genres: genresStr ? genresStr.split('、').map(g => g.trim()).filter(Boolean) : [],
-                tmdb_rating: tmdbRating,
-                release_date: releaseDate,
-                tmdb_link: tmdbLink,
-                duration,
-                watch_date: watchFields['完成日期'] || null,
-                watch_status: watchFields['观看状态'] || '计划观看',
-                personal_rating: watchFields['我的评分'] ? parseFloat(watchFields['我的评分']) : null,
-                year,
-                overview: overview.trim(),
-                watch_platform: watchFields['观看平台'] || null,
-                review: reviewMatch ? (reviewMatch[1] || '').trim() : null
-            };
-
-            if (type === 'tv') {
-                const seasonNameMatch = fields['季名'] || '';
-                const seasonNumMatch = seasonNameMatch.match(/(\d+)/);
-                record.season_number = seasonNumMatch ? parseInt(seasonNumMatch[1] || '0', 10) : 0;
-                record.season_name = seasonNameMatch;
-                record.episode_count = parseInt(fields['集数'] || '0', 10);
-            }
-
-            records.push(record);
-        }
-
-        return records;
-    }
-
-    private sortRecords(records: ParsedRecord[]): void {
-        switch (this.settings.sortBy) {
-            case SortBy.TITLE:
-                records.sort((a, b) => a.title.localeCompare(b.title));
-                break;
-            case SortBy.RATING:
-                records.sort((a, b) => b.tmdb_rating - a.tmdb_rating);
-                break;
-            case SortBy.RELEASE_DATE:
-                records.sort((a, b) => b.release_date.localeCompare(a.release_date));
-                break;
-            case SortBy.WATCH_DATE:
-            default:
-                records.sort((a, b) => (b.watch_date || '').localeCompare(a.watch_date || ''));
-                break;
-        }
-    }
-
-    private renderPosterCard(container: HTMLElement, record: ParsedRecord, colorTheme: string): void {
-        const card = container.createDiv({ cls: `movielog-poster-card ${colorTheme}` });
+	private renderPosterCard(container: HTMLElement, record: ParsedRecord, colorTheme: string): void {
+		const card = container.createDiv({ cls: `movielog-poster-card ${colorTheme} is-${record.type}` });
 
 		if (record.poster) {
-			const posterUrl = record.poster.startsWith('http')
-				? record.poster
-				: this.resolveLocalPosterUrl(record.poster);
+			const posterUrl = record.poster.startsWith('http') ? record.poster : this.resolveLocalPosterUrl(record.poster);
 			if (posterUrl) {
 				const imgContainer = card.createDiv({ cls: 'movielog-poster-card-img' });
 				const img = imgContainer.createEl('img');
@@ -314,133 +523,191 @@ export class MovieLogView extends ItemView {
 				img.loading = 'lazy';
 				img.alt = record.title;
 				img.onerror = () => {
-					console.warn(`[MovieLog] 海报加载失败: ${record.title} (${posterUrl.substring(0, 80)}...)`);
+					console.warn(`[MediaLog] ${t(this.settings, 'error.posterLoad')}: ${record.title}`);
 					img.remove();
-					const fallback = imgContainer.createDiv({ cls: 'movielog-poster-card-fallback' });
-					if (record.tmdb_link) {
-						const link = fallback.createEl('a', {
-							text: '海报加载失败',
-							href: record.tmdb_link
-						});
-						link.target = '_blank';
-						fallback.createSpan({ text: '点击查看 TMDB 页面' });
-					} else {
-						fallback.createSpan({ text: '海报' });
-					}
+					imgContainer.createDiv({ cls: 'movielog-poster-card-fallback', text: t(this.settings, 'meta.cover') });
 				};
 			} else {
-				card.createDiv({ cls: 'movielog-poster-card-img', text: '海报' });
+				card.createDiv({ cls: 'movielog-poster-card-img', text: t(this.settings, 'meta.cover') });
 			}
 		} else {
-            card.createDiv({ cls: 'movielog-poster-card-img', text: '海报' });
-        }
+			card.createDiv({ cls: 'movielog-poster-card-img', text: t(this.settings, 'meta.cover') });
+		}
 
-        const info = card.createDiv({ cls: 'movielog-poster-card-info' });
+		const info = card.createDiv({ cls: 'movielog-poster-card-info' });
+		const titleRow = info.createDiv({ cls: 'movielog-poster-card-title-row' });
+		titleRow.createDiv({ cls: 'movielog-poster-card-title', text: record.title });
+		if (record.tmdb_link) {
+			const sourceBtn = titleRow.createEl('a', { cls: 'movielog-poster-card-tmdb-btn' });
+			sourceBtn.createSpan({ text: this.sourceLabel(record) });
+			sourceBtn.href = record.tmdb_link;
+			sourceBtn.target = '_blank';
+			sourceBtn.addEventListener('click', (event) => event.stopPropagation());
+		}
 
-        const titleRow = info.createDiv({ cls: 'movielog-poster-card-title-row' });
-        titleRow.createDiv({ cls: 'movielog-poster-card-title', text: record.title });
-        if (record.tmdb_link) {
-            const tmdbBtn = titleRow.createEl('a', { cls: 'movielog-poster-card-tmdb-btn' });
-            tmdbBtn.createSpan({ text: 'TMDB' });
-            tmdbBtn.href = record.tmdb_link;
-            tmdbBtn.target = '_blank';
-            tmdbBtn.addEventListener('click', (e) => e.stopPropagation());
-        }
+		if (record.genres.length > 0) {
+			const tags = info.createDiv({ cls: 'movielog-poster-card-tags' });
+			for (const genre of record.genres.slice(0, 3)) {
+				tags.createSpan({ cls: 'movielog-poster-card-tag', text: genre });
+			}
+		}
 
-        if (record.genres.length > 0) {
-            const tags = info.createDiv({ cls: 'movielog-poster-card-tags' });
-            for (const genre of record.genres.slice(0, 3)) {
-                tags.createSpan({ cls: 'movielog-poster-card-tag', text: genre });
-            }
-        }
+		const metaGrid = info.createDiv({ cls: 'movielog-poster-card-meta-grid' });
+		const typeItem = metaGrid.createDiv({ cls: 'movielog-meta-item' });
+		typeItem.createSpan({ cls: 'movielog-meta-icon', text: this.typeIcon(record) });
+		typeItem.createSpan({ cls: 'movielog-meta-value', text: record.category || this.defaultCategory(record) });
 
-        const metaGrid = info.createDiv({ cls: 'movielog-poster-card-meta-grid' });
+		const dateItem = metaGrid.createDiv({ cls: 'movielog-meta-item' });
+		dateItem.createSpan({ cls: 'movielog-meta-icon', text: '📅' });
+		dateItem.createSpan({ cls: 'movielog-meta-value', text: record.release_date || t(this.settings, 'meta.unknown') });
 
-        const typeItem = metaGrid.createDiv({ cls: 'movielog-meta-item' });
-        typeItem.createSpan({ cls: 'movielog-meta-icon', text: record.type === 'movie' ? '🎬' : '📺' });
-        typeItem.createSpan({ cls: 'movielog-meta-value', text: record.type === 'movie' ? '电影' : '电视剧' });
+		const durationItem = metaGrid.createDiv({ cls: 'movielog-meta-item' });
+		durationItem.createSpan({ cls: 'movielog-meta-icon', text: '⏱' });
+		durationItem.createSpan({ cls: 'movielog-meta-value', text: this.durationText(record) });
 
-        const dateItem = metaGrid.createDiv({ cls: 'movielog-meta-item' });
-        dateItem.createSpan({ cls: 'movielog-meta-icon', text: '📅' });
-        dateItem.createSpan({ cls: 'movielog-meta-value', text: record.release_date || '未知' });
+		const ratingItem = metaGrid.createDiv({ cls: 'movielog-meta-item' });
+		ratingItem.createSpan({ cls: 'movielog-meta-icon', text: '🌐' });
+		ratingItem.createSpan({ cls: 'movielog-meta-value', text: `${record.tmdb_rating.toFixed(1)}/10` });
 
-        const durationItem = metaGrid.createDiv({ cls: 'movielog-meta-item' });
-        durationItem.createSpan({ cls: 'movielog-meta-icon', text: '⏱' });
-        const durationText = record.type === 'movie'
-            ? `${record.duration}分钟`
-            : `${record.episode_count || 0}集`;
-        durationItem.createSpan({ cls: 'movielog-meta-value', text: durationText });
+		const overview = record.overview || t(this.settings, 'meta.noOverview');
+		info.createDiv({
+			cls: 'movielog-poster-card-overview',
+			text: overview.length > 110 ? overview.substring(0, 110) + '...' : overview
+		});
 
-        const ratingItem = metaGrid.createDiv({ cls: 'movielog-meta-item' });
-        ratingItem.createSpan({ cls: 'movielog-meta-icon', text: '🌐' });
-        ratingItem.createSpan({ cls: 'movielog-meta-value', text: `${record.tmdb_rating.toFixed(1)}/10` });
+		const right = card.createDiv({ cls: 'movielog-poster-card-right' });
+		const yearDate = right.createDiv();
+		if (record.type === 'game') {
+			const hours = Number(record.playtime_hours || 0);
+			yearDate.createDiv({ cls: 'movielog-poster-card-year', text: hours > 0 ? `${hours.toFixed(hours >= 10 ? 0 : 1)}h` : t(this.settings, 'meta.notRecorded') });
+			yearDate.createDiv({ cls: 'movielog-poster-card-date', text: t(this.settings, 'meta.gameTime') });
+		} else if (record.watch_date) {
+			const dateObj = new Date(record.watch_date);
+			const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+			yearDate.createDiv({ cls: 'movielog-poster-card-year', text: record.watch_date.substring(0, 4) });
+			yearDate.createDiv({ cls: 'movielog-poster-card-date', text: `${days[dateObj.getDay()]}.${dateObj.getMonth() + 1}.${dateObj.getDate()}` });
+		} else {
+			yearDate.createDiv({ cls: 'movielog-poster-card-year', text: t(this.settings, 'meta.notRecorded') });
+		}
 
-        const overview = record.overview || '暂无简介';
-        const truncatedOverview = overview.length > 110 ? overview.substring(0, 110) + '...' : overview;
-        info.createDiv({ cls: 'movielog-poster-card-overview', text: truncatedOverview });
+		const rating = right.createDiv({ cls: 'movielog-poster-card-rating' });
+		const score = record.personal_rating || record.tmdb_rating;
+		rating.createDiv({ cls: 'movielog-poster-stars', text: this.renderStars(score) });
+		const scoreEl = rating.createDiv({ cls: 'movielog-poster-score' });
+		scoreEl.createSpan({ cls: 'movielog-score-main', text: score.toFixed(1) });
+		scoreEl.createSpan({ cls: 'movielog-score-unit', text: '/10' });
+	}
 
-        const right = card.createDiv({ cls: 'movielog-poster-card-right' });
+	private typeIcon(record: ParsedRecord): string {
+		if (record.type === 'movie') return '🎬';
+		if (record.type === 'book') return '📚';
+		if (record.type === 'game') return '🎮';
+		return '📺';
+	}
 
-        const yearDate = right.createDiv();
-        yearDate.createDiv({ cls: 'movielog-poster-card-year', text: record.year || '' });
-        if (record.watch_date) {
-            const dateObj = new Date(record.watch_date);
-            const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-            const dayName = days[dateObj.getDay()];
-            const monthDay = `${dateObj.getMonth() + 1}.${dateObj.getDate()}`;
-            yearDate.createDiv({ cls: 'movielog-poster-card-date', text: `${dayName}.${monthDay}` });
-        }
+	private defaultCategory(record: ParsedRecord): string {
+		if (record.type === 'movie') return t(this.settings, 'category.movie');
+		if (record.type === 'book') return t(this.settings, 'category.book');
+		if (record.type === 'game') return t(this.settings, 'category.game');
+		if (record.type === 'anime') return t(this.settings, 'category.anime');
+		return t(this.settings, 'category.tv');
+	}
 
-        const rating = right.createDiv({ cls: 'movielog-poster-card-rating' });
-        const score = record.personal_rating || record.tmdb_rating;
-        const stars = this.renderStars(score);
-        rating.createDiv({ cls: 'movielog-poster-stars', text: stars });
-        const scoreEl = rating.createDiv({ cls: 'movielog-poster-score' });
-        scoreEl.createSpan({ cls: 'movielog-score-main', text: score.toFixed(1) });
-        scoreEl.createSpan({ cls: 'movielog-score-unit', text: '/10' });
-    }
+	private sourceLabel(record: ParsedRecord): string {
+		if (record.type === 'game') return 'Steam';
+		if (record.type === 'book') return 'BOOK';
+		return 'TMDB';
+	}
 
-    private renderStars(rating: number): string {
-        const fullStars = Math.floor(rating / 2);
-        const halfStar = (rating / 2) - fullStars >= 0.5;
-        const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
-        return '★'.repeat(fullStars) + (halfStar ? '☆' : '') + '☆'.repeat(emptyStars);
-    }
+	private durationText(record: ParsedRecord): string {
+		if (record.type === 'movie') return t(this.settings, 'meta.minutes', { count: record.duration });
+		if (record.type === 'book') return t(this.settings, 'meta.pages', { count: record.total_pages || record.duration || 0 });
+		if (record.type === 'game') return record.en_name || record.category || '游戏';
+		return t(this.settings, 'meta.episodes', { count: record.episode_count || 0 });
+	}
+
+	private renderStars(rating: number): string {
+		const fullStars = Math.floor(rating / 2);
+		const halfStar = (rating / 2) - fullStars >= 0.5;
+		const emptyStars = 5 - fullStars - (halfStar ? 1 : 0);
+		return '★'.repeat(fullStars) + (halfStar ? '☆' : '') + '☆'.repeat(emptyStars);
+	}
 
 	private resolveLocalPosterUrl(posterPath: string): string {
 		const file = this.app.vault.getAbstractFileByPath(posterPath);
-		if (file instanceof TFile) {
-			return this.app.vault.getResourcePath(file);
-		}
-		console.warn(`[MovieLog] 本地海报文件不存在: ${posterPath}`);
+		if (file instanceof TFile) return this.app.vault.getResourcePath(file);
+		console.warn(`[MediaLog] ${t(this.settings, 'error.localCoverMissing')}: ${posterPath}`);
 		return '';
 	}
 
-    private setupResizeObserver(container: HTMLElement): void {
-        this.cleanupResizeObserver();
+	private setupResizeObserver(container: HTMLElement): void {
+		this.cleanupResizeObserver();
+		this.resizeObserver = new ResizeObserver((entries) => {
+			for (const entry of entries) {
+				const width = entry.contentRect.width;
+				container.classList.toggle('movielog-vertical-layout', width < MediaLogView.BREAKPOINT);
+				const shouldCompactCounts = width < MediaLogView.COMPACT_FILTER_COUNT_BREAKPOINT;
+				if (shouldCompactCounts !== this.compactFilterCounts) {
+					this.compactFilterCounts = shouldCompactCounts;
+					this.refreshCards();
+				}
+			}
+		});
+		this.resizeObserver.observe(container);
+	}
 
-        this.resizeObserver = new ResizeObserver((entries) => {
-            for (const entry of entries) {
-                const width = entry.contentRect.width;
-                const isVertical = width < MovieLogView.BREAKPOINT;
-                container.classList.toggle('movielog-vertical-layout', isVertical);
-            }
-        });
-
-        this.resizeObserver.observe(container);
-    }
-
-    private cleanupResizeObserver(): void {
-        if (this.resizeObserver) {
-            this.resizeObserver.disconnect();
-            this.resizeObserver = null;
-        }
-    }
+	private cleanupResizeObserver(): void {
+		if (this.resizeObserver) {
+			this.resizeObserver.disconnect();
+			this.resizeObserver = null;
+		}
+	}
 }
 
 function normalizeSectionHeaders(block: string): string {
-    return block.replace(
-        /^(?:> )?\*\*(电影信息|本季信息|我的观看记录|观后感|本季观感)\*\*$/gm,
-        '### $1'
-    );
+	return block.replace(
+		/^(?:> )?\*\*(电影信息|本季信息|我的观看记录|观后感|本季观感)\*\*$/gm,
+		'### $1'
+	);
+}
+
+function readBoldFields(content: string): Record<string, string> {
+	const fields: Record<string, string> = {};
+	const fieldRegex = /- \*\*(.+?)\*\*:[^\S\r\n]*(.*)$/gm;
+	let match;
+	while ((match = fieldRegex.exec(content)) !== null) {
+		fields[match[1] || ''] = match[2] || '';
+	}
+	return fields;
+}
+
+function detectTvCategory(block: string): string {
+	if (block.includes('Movie Tracker/Anime/')) return '动漫';
+	if (block.includes('动漫')) return '动漫';
+	return '电视剧';
+}
+
+function yearFromDate(value: string | null): string {
+	return String(value || '').match(/\d{4}/)?.[0] || '';
+}
+
+function nullableNumber(value: unknown): number | null {
+	if (value === null || value === undefined || value === '') return null;
+	const number = Number(value);
+	return Number.isFinite(number) ? number : null;
+}
+
+function numberOrZero(value: unknown): number {
+	return nullableNumber(value) || 0;
+}
+
+function stringOrNull(value: unknown): string | null {
+	const text = safeString(value);
+	return text ? text : null;
+}
+
+function safeString(value: unknown): string {
+	if (typeof value === 'string') return value.trim();
+	if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+	return '';
 }

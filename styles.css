@@ -1,4 +1,4 @@
-/* MovieLog Plugin Styles */
+/* MediaLog Plugin Styles */
 
 :root {
   --poster-width: 140px;
@@ -268,14 +268,15 @@
     padding: 16px 16px 0;
     margin-bottom: 24px;
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
 }
 
 .movielog-header-left {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 260px;
+    min-width: 220px;
 }
 
 .movielog-stats-title {
@@ -288,6 +289,10 @@
 .movielog-stats-sub {
     font-size: 15px;
     color: var(--text-muted);
+    line-height: 1.5;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: normal;
 }
 
 .movielog-poster-wall {
@@ -320,6 +325,7 @@
 .movielog-poster-card-img {
     width: 140px;
     min-height: 190px;
+    aspect-ratio: 140 / 190;
     border-radius: 10px;
     overflow: hidden;
     flex-shrink: 0;
@@ -337,6 +343,13 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+.movielog-poster-card.is-game .movielog-poster-card-img {
+    width: 260px;
+    min-height: 0;
+    aspect-ratio: 460 / 215;
+    align-self: flex-start;
 }
 
 .movielog-poster-card-info {
@@ -598,8 +611,15 @@
 .movielog-vertical-layout .movielog-poster-card-img {
     width: 100%;
     min-height: 200px;
+    aspect-ratio: 16 / 9;
     margin-right: 0;
     margin-bottom: 16px;
+}
+
+.movielog-vertical-layout .movielog-poster-card.is-game .movielog-poster-card-img {
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: 460 / 215;
 }
 .movielog-vertical-layout .movielog-poster-card-meta-grid {
     grid-template-columns: repeat(2, auto);
@@ -626,8 +646,11 @@
     background: #faf8f5;
     border: 1.5px solid #d9cdc0;
     border-radius: 8px;
-    padding: 6px 28px 6px 10px;
+    box-sizing: border-box;
+    min-height: 35px;
+    padding: 5px 32px 5px 12px;
     font-size: 13px;
+    line-height: 20px;
     color: #3d3229;
     cursor: pointer;
     font-family: inherit;
@@ -643,6 +666,85 @@
     outline: none;
     border-color: #a08060;
     box-shadow: 0 0 0 2px rgba(160, 128, 96, 0.15);
+}
+
+/* ===== Media Mode Tabs ===== */
+.movielog-mode-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.movielog-mode-tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.1;
+    padding: 2px 4px;
+    cursor: pointer;
+}
+
+.movielog-mode-tab:hover,
+.movielog-mode-tab.is-active {
+    color: var(--text-normal);
+    background: var(--background-modifier-hover);
+}
+
+.movielog-year-filter {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    flex: 999 1 760px;
+    gap: 8px;
+}
+
+.movielog-year-filter select {
+    flex: 0 1 210px;
+    min-width: 210px;
+    max-width: 300px;
+}
+
+.movielog-sort-menu-button {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: var(--radius-s);
+    color: var(--icon-color);
+}
+
+.movielog-sort-menu-button svg {
+    width: var(--icon-size);
+    height: var(--icon-size);
+}
+
+@media (max-width: 760px) {
+    .movielog-poster-header {
+        flex-direction: column;
+    }
+
+    .movielog-header-left,
+    .movielog-year-filter {
+        width: 100%;
+    }
+
+    .movielog-year-filter {
+        justify-content: flex-start;
+    }
+
+    .movielog-year-filter select {
+        flex: 1 1 210px;
+        min-width: 210px;
+        max-width: none;
+    }
+
+    .movielog-sort-menu-button {
+        flex-basis: 34px;
+    }
 }
 
 /* ===== Poster Fallback ===== */

@@ -1,6 +1,7 @@
+/* eslint-disable obsidianmd/ui/sentence-case */
 import { App, Modal, Notice, Plugin, Setting, TFile, requestUrl } from 'obsidian';
 import { PluginSettings, DEFAULT_SETTINGS } from './types';
-import { MovieLogSettingTab } from './settings';
+import { MediaLogSettingTab } from './settings';
 import { SearchModal } from './search-modal';
 import { getMovieDetails, getTVShowDetails, getSeasonDetails, initTmdbCache, getTmdbCacheForPersist, setTmdbCachePersistCallback, TmdbCacheEntry } from './tmdb-api';
 import {
@@ -11,15 +12,18 @@ import {
     generateTVFileName,
     UserRecordInput
 } from './record-generator';
-import { MovieLogView, VIEW_TYPE_MOVIELOG } from './card-wall-view';
+import { MediaLogView, VIEW_TYPE_MEDIALOG } from './card-wall-view';
 import { reportError } from './utils';
+import { t } from './i18n';
 
 class AddRecordModal extends Modal {
     private result: UserRecordInput;
     private onSubmit: (result: UserRecordInput) => void;
+    private pluginSettings: PluginSettings;
 
-    constructor(app: App, onSubmit: (result: UserRecordInput) => void) {
+    constructor(app: App, pluginSettings: PluginSettings, onSubmit: (result: UserRecordInput) => void) {
         super(app);
+        this.pluginSettings = pluginSettings;
         this.onSubmit = onSubmit;
         this.result = {
             year: new Date().getFullYear().toString(),
@@ -32,50 +36,50 @@ class AddRecordModal extends Modal {
 
     onOpen() {
         const { contentEl } = this;
-        contentEl.createEl('h2', { text: '添加观影记录' });
+        contentEl.createEl('h2', { text: t(this.pluginSettings, 'modal.addRecord.title') });
 
         new Setting(contentEl)
-            .setName('年份')
-            .setDesc('观影年份（如：2024）')
+            .setName(t(this.pluginSettings, 'modal.year.name'))
+            .setDesc(t(this.pluginSettings, 'modal.year.desc'))
             .addText(text => text
                 .setValue(this.result.year || '')
                 .onChange(value => this.result.year = value));
 
         new Setting(contentEl)
-            .setName('观看日期')
-            .setDesc('观看日期（YYYY-MM-DD）')
+            .setName(t(this.pluginSettings, 'modal.watchDate.name'))
+            .setDesc(t(this.pluginSettings, 'modal.watchDate.desc'))
             .addText(text => text
                 .setValue(this.result.watchDate || '')
                 .onChange(value => this.result.watchDate = value));
 
         new Setting(contentEl)
-            .setName('我的评分')
-            .setDesc('评分（0-10）')
+            .setName(t(this.pluginSettings, 'modal.rating.name'))
+            .setDesc(t(this.pluginSettings, 'modal.rating.desc'))
             .addText(text => text
                 .setValue(this.result.rating || '')
                 .onChange(value => this.result.rating = value));
 
         new Setting(contentEl)
-            .setName('观看平台')
-            .setDesc('观看平台（如：Netflix、爱奇艺）')
+            .setName(t(this.pluginSettings, 'modal.platform.name'))
+            .setDesc(t(this.pluginSettings, 'modal.platform.desc'))
             .addText(text => text
                 .setValue(this.result.platform || '')
                 .onChange(value => this.result.platform = value));
 
         new Setting(contentEl)
-            .setName('观看状态')
-            .setDesc('当前观看状态')
+            .setName(t(this.pluginSettings, 'modal.status.name'))
+            .setDesc(t(this.pluginSettings, 'modal.status.desc'))
             .addDropdown(dropdown => dropdown
-                .addOption('planned', '计划观看')
-                .addOption('watching', '正在观看')
-                .addOption('completed', '已看完')
-                .addOption('dropped', '已弃剧')
+                .addOption('planned', t(this.pluginSettings, 'modal.status.planned'))
+                .addOption('watching', t(this.pluginSettings, 'modal.status.watching'))
+                .addOption('completed', t(this.pluginSettings, 'modal.status.completed'))
+                .addOption('dropped', t(this.pluginSettings, 'modal.status.dropped'))
                 .setValue(this.result.status || 'planned')
                 .onChange(value => this.result.status = value));
 
         new Setting(contentEl)
             .addButton(btn => btn
-                .setButtonText('确认添加')
+                .setButtonText(t(this.pluginSettings, 'modal.submit'))
                 .setCta()
                 .onClick(() => {
                     this.close();
@@ -96,13 +100,13 @@ export default class MovieLogPlugin extends Plugin {
     async onload() {
         await this.loadSettings();
 
-        this.registerView(VIEW_TYPE_MOVIELOG, (leaf) => new MovieLogView(leaf, this.settings));
+        this.registerView(VIEW_TYPE_MEDIALOG, (leaf) => new MediaLogView(leaf, this.settings));
 
-		this.addRibbonIcon('film', 'MovieLog', () => {
+		this.addRibbonIcon('library', 'MediaLog', () => {
 			void this.activateCardWall();
 		});
 
-        this.addSettingTab(new MovieLogSettingTab(this.app, this));
+        this.addSettingTab(new MediaLogSettingTab(this.app, this));
 
 		setTmdbCachePersistCallback(() => {
 			const data = { ...this.settings, _tmdbCache: getTmdbCacheForPersist() };
@@ -111,7 +115,7 @@ export default class MovieLogPlugin extends Plugin {
 
         this.addCommand({
             id: 'open-wall',
-            name: '打开卡片墙',
+            name: t(this.settings, 'command.openWall'),
             callback: () => {
                 void this.activateCardWall();
             }
@@ -119,18 +123,18 @@ export default class MovieLogPlugin extends Plugin {
 
         this.addCommand({
             id: 'add-movie',
-            name: '添加电影记录',
+            name: t(this.settings, 'command.addMovie'),
             callback: () => {
                 if (!this.settings.tmdbApiKey) {
-                    new Notice('请先在 MovieLog 设置中配置 TMDB API Key');
+                    new Notice(t(this.settings, 'notice.configureTmdb'));
                     return;
                 }
                 new SearchModal(this.app, this.settings.tmdbApiKey, this.settings.tmdbLanguage, 'movie', (result) => {
                     void (async () => {
                         try {
-                            new Notice('正在获取电影详情...');
+                            new Notice(t(this.settings, 'notice.fetchingMovie'));
                             const details = await getMovieDetails(result.id, this.settings.tmdbApiKey, this.settings.tmdbLanguage);
-                            new AddRecordModal(this.app, (userInput) => {
+                            new AddRecordModal(this.app, this.settings, (userInput) => {
                                 void (async () => {
                                     try {
                                         const content = generateMovieRecord(details, this.settings, userInput);
@@ -148,14 +152,14 @@ export default class MovieLogPlugin extends Plugin {
                                         const file = await createRecordFile(this.app, finalContent, this.settings.defaultSaveFolder, fileName, userInput.watchDate || null, 'movie', this.writingPaths);
                                         this.refreshCardWall();
                                         await this.app.workspace.openLinkText(file.path, '', true);
-                                        new Notice(`已创建: ${file.basename}`);
+                                        new Notice(t(this.settings, 'notice.created', { name: file.basename }));
                                     } catch (error) {
-                                        reportError('创建记录失败', error);
+                                        reportError(t(this.settings, 'error.createRecord'), error);
                                     }
                                 })();
                             }).open();
                         } catch (error) {
-                            reportError('获取电影详情失败', error);
+                            reportError(t(this.settings, 'error.fetchMovie'), error);
                         }
                     })();
                 }).open();
@@ -164,24 +168,24 @@ export default class MovieLogPlugin extends Plugin {
 
         this.addCommand({
             id: 'add-tv',
-            name: '添加剧集记录',
+            name: t(this.settings, 'command.addTv'),
             callback: () => {
                 if (!this.settings.tmdbApiKey) {
-                    new Notice('请先在 MovieLog 设置中配置 TMDB API Key');
+                    new Notice(t(this.settings, 'notice.configureTmdb'));
                     return;
                 }
                 new SearchModal(this.app, this.settings.tmdbApiKey, this.settings.tmdbLanguage, 'tv', (result) => {
                     void (async () => {
                         try {
-                            new Notice('正在获取剧集详情...');
+                            new Notice(t(this.settings, 'notice.fetchingTv'));
                             const showDetails = await getTVShowDetails(result.id, this.settings.tmdbApiKey, this.settings.tmdbLanguage);
                             const { SeasonModal } = await import('./season-modal');
                             new SeasonModal(this.app, showDetails, (seasonNumber) => {
                                 void (async () => {
                                     try {
-                                        new Notice('正在获取季详情...');
+                                        new Notice(t(this.settings, 'notice.fetchingSeason'));
                                         const seasonDetails = await getSeasonDetails(showDetails.id, seasonNumber, this.settings.tmdbApiKey, this.settings.tmdbLanguage);
-                                        new AddRecordModal(this.app, (userInput) => {
+                                        new AddRecordModal(this.app, this.settings, (userInput) => {
                                             void (async () => {
                                                 try {
                                                     const content = generateTVRecord(showDetails, seasonDetails, this.settings, userInput);
@@ -202,19 +206,19 @@ export default class MovieLogPlugin extends Plugin {
                                                     const file = await createRecordFile(this.app, finalContent, this.settings.defaultSaveFolder, fileName, userInput.watchDate || null, 'tv', this.writingPaths);
                                                     this.refreshCardWall();
                                                     await this.app.workspace.openLinkText(file.path, '', true);
-                                                    new Notice(`已创建: ${file.basename}`);
+                                                    new Notice(t(this.settings, 'notice.created', { name: file.basename }));
                                                 } catch (error) {
-                                                    reportError('创建记录失败', error);
+                                                    reportError(t(this.settings, 'error.createRecord'), error);
                                                 }
                                             })();
                                         }).open();
                                     } catch (error) {
-                                        reportError('获取季详情失败', error);
+                                        reportError(t(this.settings, 'error.fetchSeason'), error);
                                     }
                                 })();
                             }).open();
                         } catch (error) {
-                            reportError('获取剧集详情失败', error);
+                            reportError(t(this.settings, 'error.fetchTv'), error);
                         }
                     })();
                 }).open();
@@ -251,9 +255,9 @@ export default class MovieLogPlugin extends Plugin {
     }
 
     refreshCardWall(): void {
-        const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_MOVIELOG);
+        const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_MEDIALOG);
         for (const leaf of leaves) {
-            const view = leaf.view as MovieLogView;
+            const view = leaf.view as MediaLogView;
             if (view) {
                 view.refreshCards();
             }
@@ -262,11 +266,11 @@ export default class MovieLogPlugin extends Plugin {
 
     private async activateCardWall(): Promise<void> {
         const { workspace } = this.app;
-        const leaves = workspace.getLeavesOfType(VIEW_TYPE_MOVIELOG);
+        const leaves = workspace.getLeavesOfType(VIEW_TYPE_MEDIALOG);
 
         if (leaves.length > 0) {
             const leaf = leaves[0]!;
-            const activeView = workspace.getActiveViewOfType(MovieLogView);
+            const activeView = workspace.getActiveViewOfType(MediaLogView);
             if (activeView && activeView.leaf === leaf) {
                 leaf.detach();
                 return;
@@ -277,7 +281,7 @@ export default class MovieLogPlugin extends Plugin {
 
         const leaf = workspace.getRightLeaf(false);
         if (leaf) {
-            await leaf.setViewState({ type: VIEW_TYPE_MOVIELOG, active: true });
+            await leaf.setViewState({ type: VIEW_TYPE_MEDIALOG, active: true });
             await workspace.revealLeaf(leaf);
         }
     }
@@ -313,7 +317,7 @@ export default class MovieLogPlugin extends Plugin {
             await this.app.vault.createBinary(filePath, response.arrayBuffer);
             return filePath;
         } catch {
-            reportError('海报下载失败', `tmdb_id=${tmdbId}`);
+            reportError(t(this.settings, 'error.posterDownload'), `tmdb_id=${tmdbId}`);
             return null;
         }
     }

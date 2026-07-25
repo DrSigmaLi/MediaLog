@@ -1,8 +1,10 @@
+/* eslint-disable obsidianmd/ui/sentence-case */
 import { App, PluginSettingTab, Setting } from 'obsidian';
 import MovieLogPlugin from './main';
 import { SortBy, SubHeadingStyle } from './types';
+import { t } from './i18n';
 
-export class MovieLogSettingTab extends PluginSettingTab {
+export class MediaLogSettingTab extends PluginSettingTab {
     plugin: MovieLogPlugin;
 
     constructor(app: App, plugin: MovieLogPlugin) {
@@ -14,14 +16,28 @@ export class MovieLogSettingTab extends PluginSettingTab {
         const { containerEl } = this;
         containerEl.empty();
 
-        new Setting(containerEl).setName('设置').setHeading();
+        new Setting(containerEl).setName(t(this.plugin.settings, 'settings.title')).setHeading();
+
+        new Setting(containerEl)
+            .setName(t(this.plugin.settings, 'settings.uiLanguage.name'))
+            .setDesc(t(this.plugin.settings, 'settings.uiLanguage.desc'))
+            .addDropdown(dropdown => dropdown
+                .addOption('auto', t(this.plugin.settings, 'settings.uiLanguage.auto'))
+                .addOption('zh-CN', '简体中文')
+                .addOption('en-US', 'English')
+                .setValue(this.plugin.settings.uiLanguage)
+                .onChange(async (value) => {
+                    this.plugin.settings.uiLanguage = value === 'en-US' || value === 'zh-CN' ? value : 'auto';
+                    await this.plugin.saveSettings();
+                    this.display();
+                }));
 
         new Setting(containerEl)
             .setName('TMDB API key')
-            .setDesc('在 themoviedb.org 注册获取免费 API key')
+            .setDesc(t(this.plugin.settings, 'settings.tmdbApiKey.desc'))
             .addText(text => {
                 text
-                    .setPlaceholder('输入你的 TMDB API key')
+                    .setPlaceholder(t(this.plugin.settings, 'settings.tmdbApiKey.placeholder'))
                     .setValue(this.plugin.settings.tmdbApiKey)
                     .onChange(async (value) => {
                         this.plugin.settings.tmdbApiKey = value.trim();
@@ -32,7 +48,7 @@ export class MovieLogSettingTab extends PluginSettingTab {
             .addExtraButton(btn => {
                 btn
                     .setIcon('eye')
-                    .setTooltip('显示/隐藏 API key')
+                    .setTooltip(t(this.plugin.settings, 'settings.toggleApiKey'))
                     .onClick(() => {
                         const inputEl = btn.extraSettingsEl
                             .closest('.setting-item')
@@ -46,19 +62,41 @@ export class MovieLogSettingTab extends PluginSettingTab {
             });
 
         new Setting(containerEl)
-            .setName('默认保存文件夹')
-            .setDesc('新记录保存到的文件夹路径')
+            .setName(t(this.plugin.settings, 'settings.mediaFolder.name'))
+            .setDesc(t(this.plugin.settings, 'settings.mediaFolder.desc'))
             .addText(text => text
-                .setPlaceholder('MovieLog')
+                .setPlaceholder('Media/Movie Tracker/MovieLog')
                 .setValue(this.plugin.settings.defaultSaveFolder)
                 .onChange(async (value) => {
-                    this.plugin.settings.defaultSaveFolder = value.trim() || 'MovieLog';
+                    this.plugin.settings.defaultSaveFolder = value.trim() || 'Media/Movie Tracker/MovieLog';
                     await this.plugin.saveSettings();
                 }));
 
         new Setting(containerEl)
-            .setName('TMDB 语言')
-            .setDesc('从 TMDB 获取元数据的语言')
+            .setName(t(this.plugin.settings, 'settings.gameJson.name'))
+            .setDesc(t(this.plugin.settings, 'settings.gameJson.desc'))
+            .addText(text => text
+                .setPlaceholder('Media/Game Tracker/GameLog/gamelog.json')
+                .setValue(this.plugin.settings.gameLogPath)
+                .onChange(async (value) => {
+                    this.plugin.settings.gameLogPath = value.trim() || 'Media/Game Tracker/GameLog/gamelog.json';
+                    await this.plugin.saveSettings();
+                }));
+
+        new Setting(containerEl)
+            .setName(t(this.plugin.settings, 'settings.bookJson.name'))
+            .setDesc(t(this.plugin.settings, 'settings.bookJson.desc'))
+            .addText(text => text
+                .setPlaceholder('Media/Book Tracker/BookLog/booklog.json')
+                .setValue(this.plugin.settings.bookLogPath)
+                .onChange(async (value) => {
+                    this.plugin.settings.bookLogPath = value.trim() || 'Media/Book Tracker/BookLog/booklog.json';
+                    await this.plugin.saveSettings();
+                }));
+
+        new Setting(containerEl)
+            .setName(t(this.plugin.settings, 'settings.tmdbLanguage.name'))
+            .setDesc(t(this.plugin.settings, 'settings.tmdbLanguage.desc'))
             .addDropdown(dropdown => dropdown
                 .addOption('zh-CN', '简体中文')
                 .addOption('zh-TW', '繁體中文')
@@ -72,13 +110,13 @@ export class MovieLogSettingTab extends PluginSettingTab {
                 }));
 
         new Setting(containerEl)
-            .setName('排序方式')
-            .setDesc('卡片墙中的默认排序方式')
+            .setName(t(this.plugin.settings, 'settings.sort.name'))
+            .setDesc(t(this.plugin.settings, 'settings.sort.desc'))
             .addDropdown(dropdown => dropdown
-                .addOption(SortBy.WATCH_DATE, '观看日期')
-                .addOption(SortBy.TITLE, '标题')
-                .addOption(SortBy.RATING, '评分')
-                .addOption(SortBy.RELEASE_DATE, '上映日期')
+                .addOption(SortBy.WATCH_DATE, t(this.plugin.settings, 'settings.sort.watchDate'))
+                .addOption(SortBy.TITLE, t(this.plugin.settings, 'settings.sort.title'))
+                .addOption(SortBy.RATING, t(this.plugin.settings, 'settings.sort.rating'))
+                .addOption(SortBy.RELEASE_DATE, t(this.plugin.settings, 'settings.sort.releaseDate'))
                 .setValue(this.plugin.settings.sortBy)
                 .onChange(async (value) => {
                     this.plugin.settings.sortBy = value as SortBy;
@@ -86,11 +124,11 @@ export class MovieLogSettingTab extends PluginSettingTab {
                 }));
 
         new Setting(containerEl)
-            .setName('子标题样式')
-            .setDesc('记录中各区块标题的显示格式')
+            .setName(t(this.plugin.settings, 'settings.subHeading.name'))
+            .setDesc(t(this.plugin.settings, 'settings.subHeading.desc'))
             .addDropdown(dropdown => dropdown
-                .addOption(SubHeadingStyle.BOLD, '> **引用加粗格式**')
-                .addOption(SubHeadingStyle.HEADING, '### 标题格式')
+                .addOption(SubHeadingStyle.BOLD, t(this.plugin.settings, 'settings.subHeading.bold'))
+                .addOption(SubHeadingStyle.HEADING, t(this.plugin.settings, 'settings.subHeading.heading'))
                 .setValue(this.plugin.settings.subHeadingStyle)
                 .onChange(async (value) => {
                     this.plugin.settings.subHeadingStyle = value as SubHeadingStyle;
@@ -98,8 +136,8 @@ export class MovieLogSettingTab extends PluginSettingTab {
                 }));
 
         new Setting(containerEl)
-            .setName('海报本地缓存')
-            .setDesc('启用后将海报图片下载到本地，离线也能查看。默认关闭。')
+            .setName(t(this.plugin.settings, 'settings.posterCache.name'))
+            .setDesc(t(this.plugin.settings, 'settings.posterCache.desc'))
             .addToggle(toggle => toggle
                 .setValue(this.plugin.settings.posterCacheEnabled)
                 .onChange(async (value) => {

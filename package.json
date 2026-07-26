@@ -1,6 +1,6 @@
 {
 	"name": "medialog",
-	"version": "0.2.1",
+	"version": "0.1.1",
 	"description": "Track movies, TV shows, games, and books in a unified Obsidian card wall",
 	"author": "DrSigmaLi",
 	"main": "main.js",

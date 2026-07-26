@@ -36,7 +36,9 @@ MediaLog 目前是 beta fork。
 
 ## 截图
 
-![MediaLog 卡片墙](image.png)
+![MediaLog 影视卡片墙](Movies.png)
+
+![MediaLog 游戏卡片墙](Games.png)
 
 ## 默认数据路径
 

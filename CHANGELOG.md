@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.2] - 2026-07-26
+
+### 新增
+
+- Add a first-run onboarding empty state for unconfigured media libraries.
+- Add a one-click default Media library scaffold for movie, game, and book paths.
+- Add English MovieLog parsing support for year files, section headers, and bilingual field labels.
+
 ## [0.2.1] - 2026-07-26
 
 ### 新增

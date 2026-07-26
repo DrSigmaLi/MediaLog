@@ -6,7 +6,9 @@
 
 MediaLog brings different kinds of media records into one card wall while keeping your data in your own Obsidian vault as plain Markdown or JSON files.
 
-![MediaLog card wall](image.png)
+![MediaLog media card wall](Movies_EN.png)
+
+![MediaLog games card wall](Games_EN.png)
 
 ## Overview
 

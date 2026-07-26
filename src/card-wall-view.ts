@@ -190,8 +190,7 @@ export class MediaLogView extends ItemView {
 		});
 
 		if (filtered.length === 0) {
-			const emptyState = container.createDiv({ cls: 'movielog-empty-state' });
-			emptyState.createEl('p', { text: this.emptyText() });
+			this.renderEmptyState(container);
 			return;
 		}
 
@@ -263,6 +262,64 @@ export class MediaLogView extends ItemView {
 		});
 		setIcon(addButton, 'search');
 		addButton.addEventListener('click', () => this.openAddMovieSearch());
+	}
+
+	private renderEmptyState(container: HTMLElement): void {
+		const emptyState = container.createDiv({ cls: 'movielog-empty-state' });
+		const hasAnyConfiguredSource = this.hasConfiguredSource();
+		if (hasAnyConfiguredSource) {
+			emptyState.createEl('p', { text: this.emptyText() });
+			return;
+		}
+
+		emptyState.createEl('h3', { text: t(this.settings, 'onboarding.title') });
+		emptyState.createEl('p', { text: t(this.settings, 'onboarding.desc') });
+		emptyState.createEl('p', { text: t(this.settings, 'onboarding.hint') });
+
+		const actions = emptyState.createDiv({ cls: 'movielog-onboarding-actions' });
+		const createButton = actions.createEl('button', {
+			cls: 'mod-cta',
+			text: t(this.settings, 'onboarding.createDefault')
+		});
+		createButton.addEventListener('click', () => {
+			void this.createDefaultMediaLibrary();
+		});
+
+		const settingsButton = actions.createEl('button', {
+			text: t(this.settings, 'onboarding.openSettings')
+		});
+		settingsButton.addEventListener('click', () => openPluginSettings(this.app));
+	}
+
+	private hasConfiguredSource(): boolean {
+		const mediaFolder = cleanPath(this.settings.defaultSaveFolder);
+		const gamePath = cleanPath(this.settings.gameLogPath);
+		const bookPath = cleanPath(this.settings.bookLogPath);
+		return Boolean(
+			this.app.vault.getAbstractFileByPath(mediaFolder)
+			|| this.app.vault.getAbstractFileByPath(gamePath)
+			|| this.app.vault.getAbstractFileByPath(bookPath)
+		);
+	}
+
+	private async createDefaultMediaLibrary(): Promise<void> {
+		try {
+			const mediaFolder = cleanPath(this.settings.defaultSaveFolder);
+			const gamePath = cleanPath(this.settings.gameLogPath);
+			const bookPath = cleanPath(this.settings.bookLogPath);
+
+			await ensureFolder(this.app, mediaFolder);
+			await ensureFile(this.app, `${mediaFolder}/${new Date().getFullYear()}.md`, '');
+			await ensureJsonArrayFile(this.app, gamePath);
+			await ensureJsonArrayFile(this.app, bookPath);
+
+			this.fileCache.clear();
+			this.jsonCache.clear();
+			await this.doRefresh();
+			new Notice(t(this.settings, 'onboarding.status.ready'));
+		} catch (error) {
+			reportError(t(this.settings, 'error.createRecord'), error);
+		}
 	}
 
 	private openAddMovieSearch(): void {
@@ -489,45 +546,51 @@ export class MediaLogView extends ItemView {
 			const rawTitle = match[1] || '';
 			const title = rawTitle.replace(/^[🎬📺]\s*/u, '');
 			const block = normalizeSectionHeaders(match[2] || '');
-			const infoSectionMatch = block.match(/### (电影信息|本季信息)\n\n([\s\S]*?)(?=\n### |$)/);
+			const infoSectionMatch = block.match(/### (电影信息|本季信息|Movie Info|Season Info)\n\n([\s\S]*?)(?=\n### |$)/);
 			if (!infoSectionMatch) continue;
 
 			const infoTitle = infoSectionMatch[1] || '';
 			const infoContent = infoSectionMatch[2] || '';
-			const type: RecordType = infoTitle === '电影信息' ? 'movie' : 'tv';
-			const posterMatch = infoContent.match(/!\[宣传海报\|\d+\]\((.*)\)/);
+			const type: RecordType = infoTitle === '电影信息' || infoTitle === 'Movie Info' ? 'movie' : 'tv';
+			const posterMatch = infoContent.match(/!\[(?:宣传海报|Poster)\|\d+\]\((.*)\)/);
 			const poster = posterMatch ? posterMatch[1] || '' : '';
 			const fields = readBoldFields(infoContent);
-			const tmdbId = parseInt(fields['TMDB ID'] || '0', 10);
+			const tmdbId = parseInt(fieldValue(fields, 'TMDB ID') || '0', 10);
 			if (!title || tmdbId === 0) continue;
 
-			const tmdbLink = fields['TMDB链接'] || '';
-			const genresStr = fields['类型'] || '';
-			const tmdbRatingStr = type === 'movie' ? fields['评分'] : fields['剧评分'];
+			const tmdbLink = fieldValue(fields, 'TMDB链接', 'TMDB Link');
+			const genresStr = fieldValue(fields, '类型', 'Genres');
+			const tmdbRatingStr = type === 'movie'
+				? fieldValue(fields, '评分', 'Rating')
+				: fieldValue(fields, '剧评分', 'Show Rating');
 			const tmdbRating = tmdbRatingStr ? parseFloat(tmdbRatingStr.replace(/[★☆\s]/g, '').split('/')[0] || '0') : 0;
-			const releaseDate = type === 'movie' ? (fields['上映日期'] || '') : (fields['播出年份'] || '');
-			const duration = type === 'movie' ? parseInt(fields['片长'] || '0', 10) : 0;
-			const overview = fields['剧情简介'] || fields['本季简介'] || '';
-			const watchSectionMatch = block.match(/### 我的观看记录\n\n([\s\S]*?)(?=\n### |$)/);
+			const releaseDate = type === 'movie'
+				? fieldValue(fields, '上映日期', 'Release Date')
+				: fieldValue(fields, '播出年份', 'Air Year');
+			const duration = type === 'movie' ? parseInt(fieldValue(fields, '片长', 'Runtime') || '0', 10) : 0;
+			const overview = fieldValue(fields, '剧情简介', '本季简介', 'Overview', 'Season Overview');
+			const watchSectionMatch = block.match(/### (?:我的观看记录|My Watch Record)\n\n([\s\S]*?)(?=\n### |$)/);
 			const watchFields = readBoldFields(watchSectionMatch ? watchSectionMatch[1] || '' : '');
-			const reviewMatch = block.match(/### (?:观后感|本季观感)\n\n([\s\S]*?)(?=\n---|$)/);
-			const category = type === 'movie' ? '电影' : detectTvCategory(block);
+			const reviewMatch = block.match(/### (?:观后感|本季观感|Review|Season Notes)\n\n([\s\S]*?)(?=\n---|$)/);
+			const category = type === 'movie'
+				? t(this.settings, 'category.movie')
+				: detectTvCategory(block, fieldValue(fields, '类别', 'Category'), this.settings);
 
 			const record: ParsedRecord = {
-				type: category === '动漫' ? 'anime' : type,
-				title: title.replace(/\s*\(.*?\)\s*$/, '').replace(/\s*-\s*第\d+季\s*$/, '').trim(),
+				type: [t(this.settings, 'category.anime'), '动漫', 'Anime'].includes(category) ? 'anime' : type,
+				title: title.replace(/\s*\(.*?\)\s*$/, '').replace(/\s*-\s*(?:第\d+季|Season \d+)\s*$/, '').trim(),
 				poster,
-				genres: genresStr ? genresStr.split('、').map((genre) => genre.trim()).filter(Boolean) : [],
+				genres: genresStr ? genresStr.split(/[、,]/).map((genre) => genre.trim()).filter(Boolean) : [],
 				tmdb_rating: tmdbRating,
 				release_date: releaseDate,
 				tmdb_link: tmdbLink,
 				duration,
-				watch_date: watchFields['完成日期'] || null,
-				watch_status: watchFields['观看状态'] || '计划观看',
-				personal_rating: watchFields['我的评分'] ? parseFloat(watchFields['我的评分']) : null,
+				watch_date: fieldValue(watchFields, '完成日期', 'Completed Date') || null,
+				watch_status: fieldValue(watchFields, '观看状态', 'Status') || 'planned',
+				personal_rating: fieldValue(watchFields, '我的评分', 'My Rating') ? parseFloat(fieldValue(watchFields, '我的评分', 'My Rating')) : null,
 				year: yearFromDate(releaseDate) || fallbackYear,
 				overview: overview.trim(),
-				watch_platform: watchFields['观看平台'] || null,
+				watch_platform: fieldValue(watchFields, '观看平台', 'Platform') || null,
 				review: reviewMatch ? (reviewMatch[1] || '').trim() : null,
 				category,
 				source_path: sourcePath,
@@ -536,11 +599,11 @@ export class MediaLogView extends ItemView {
 			};
 
 			if (type === 'tv') {
-				const seasonName = fields['季名'] || '';
+				const seasonName = fieldValue(fields, '季名', 'Season Name');
 				const seasonNumMatch = seasonName.match(/(\d+)/);
 				record.season_number = seasonNumMatch ? parseInt(seasonNumMatch[1] || '0', 10) : 0;
 				record.season_name = seasonName;
-				record.episode_count = parseInt(fields['集数'] || '0', 10);
+				record.episode_count = parseInt(fieldValue(fields, '集数', 'Episodes') || '0', 10);
 			}
 
 			records.push(record);
@@ -563,9 +626,9 @@ export class MediaLogView extends ItemView {
 			if (['待读', 'To Read', 'planned', '计划', '待观看', '计划观看'].includes(value)) return t(this.settings, 'status.toRead');
 			return value || t(this.settings, 'status.unfilled');
 		}
-		if (['已看完', '已完成', '看完', 'completed', '已观看'].includes(value)) return t(this.settings, 'status.watched');
-		if (['正在观看', 'watching'].includes(value)) return t(this.settings, 'status.watching');
-		if (['计划观看', '待观看', 'planned'].includes(value)) return t(this.settings, 'status.toWatch');
+		if (['已看完', '已完成', '看完', 'completed', '已观看', 'Watched'].includes(value)) return t(this.settings, 'status.watched');
+		if (['正在观看', 'watching', 'Watching'].includes(value)) return t(this.settings, 'status.watching');
+		if (['计划观看', '待观看', 'planned', 'To Watch'].includes(value)) return t(this.settings, 'status.toWatch');
 		return value || t(this.settings, 'status.unfilled');
 	}
 
@@ -663,7 +726,9 @@ export class MediaLogView extends ItemView {
 			yearDate.createDiv({ cls: 'movielog-poster-card-date', text: t(this.settings, 'meta.gameTime') });
 		} else if (record.watch_date) {
 			const dateObj = new Date(record.watch_date);
-			const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+			const days = resolveUiLanguage(this.settings.uiLanguage) === 'en-US'
+				? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+				: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 			yearDate.createDiv({ cls: 'movielog-poster-card-year', text: record.watch_date.substring(0, 4) });
 			yearDate.createDiv({ cls: 'movielog-poster-card-date', text: `${days[dateObj.getDay()]}.${dateObj.getMonth() + 1}.${dateObj.getDate()}` });
 		} else {
@@ -866,7 +931,7 @@ class MediaLogRecordInputModal extends Modal {
 
 function normalizeSectionHeaders(block: string): string {
 	return block.replace(
-		/^(?:> )?\*\*(电影信息|本季信息|我的观看记录|观后感|本季观感)\*\*$/gm,
+		/^(?:> )?\*\*(电影信息|本季信息|我的观看记录|观后感|本季观感|Movie Info|Season Info|My Watch Record|Review|Season Notes)\*\*$/gm,
 		'### $1'
 	);
 }
@@ -939,10 +1004,20 @@ function readBoldFields(content: string): Record<string, string> {
 	return fields;
 }
 
-function detectTvCategory(block: string): string {
-	if (block.includes('Movie Tracker/Anime/')) return '动漫';
-	if (block.includes('动漫')) return '动漫';
-	return '电视剧';
+function fieldValue(fields: Record<string, string>, ...keys: string[]): string {
+	for (const key of keys) {
+		const value = fields[key];
+		if (value !== undefined) return value;
+	}
+	return '';
+}
+
+function detectTvCategory(block: string, explicitCategory: string, settings: PluginSettings): string {
+	if (['动漫', 'Anime'].includes(explicitCategory)) return t(settings, 'category.anime');
+	if (['电视剧', 'TV Shows', 'TV Show'].includes(explicitCategory)) return t(settings, 'category.tv');
+	if (block.includes('Movie Tracker/Anime/')) return t(settings, 'category.anime');
+	if (block.includes('动漫')) return t(settings, 'category.anime');
+	return t(settings, 'category.tv');
 }
 
 function yearFromDate(value: string | null): string {
@@ -968,4 +1043,44 @@ function safeString(value: unknown): string {
 	if (typeof value === 'string') return value.trim();
 	if (typeof value === 'number' || typeof value === 'boolean') return String(value);
 	return '';
+}
+
+function cleanPath(path: string): string {
+	return path.replace(/\\/g, '/').replace(/^\/|\/$/g, '').replace(/\/+/g, '/');
+}
+
+async function ensureFolder(app: App, folderPath: string): Promise<void> {
+	const parts = cleanPath(folderPath).split('/').filter(Boolean);
+	let current = '';
+	for (const part of parts) {
+		current = current ? `${current}/${part}` : part;
+		if (!app.vault.getAbstractFileByPath(current)) {
+			await app.vault.createFolder(current);
+		}
+	}
+}
+
+async function ensureFile(app: App, filePath: string, content: string): Promise<void> {
+	const normalized = cleanPath(filePath);
+	const folder = normalized.split('/').slice(0, -1).join('/');
+	if (folder) await ensureFolder(app, folder);
+	if (!app.vault.getAbstractFileByPath(normalized)) {
+		await app.vault.create(normalized, content);
+	}
+}
+
+async function ensureJsonArrayFile(app: App, filePath: string): Promise<void> {
+	await ensureFile(app, filePath, '[]\n');
+}
+
+interface ObsidianSettingsApi {
+	open(): void;
+	openTabById(id: string): void;
+}
+
+function openPluginSettings(app: App): void {
+	const setting = (app as App & { setting?: ObsidianSettingsApi }).setting;
+	if (!setting) return;
+	setting.open();
+	setting.openTabById('medialog');
 }

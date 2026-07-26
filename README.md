@@ -62,6 +62,10 @@ MediaLog 目前是 beta fork。
 - Interface language setting: follow Obsidian, Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish, French, German, or Brazilian Portuguese
 - 界面语言支持跟随 Obsidian、简体中文、繁体中文、英文、日文、韩文、西班牙文、法文、德文和巴西葡萄牙文
 
+## Screenshots / 截图
+
+![MediaLog card wall](image.png)
+
 ## Default Data Paths / 默认数据路径
 
 ```text
@@ -142,13 +146,35 @@ npm run build
 
 ## Privacy / 隐私
 
-MediaLog stores records in your Obsidian vault.
+MediaLog stores records in your Obsidian vault. It does not provide a cloud service, external account system, telemetry, or analytics.
 
-MediaLog 的记录保存在你的 Obsidian vault 中。
+MediaLog 的记录保存在你的 Obsidian vault 中。插件不提供云服务、外部账号系统、遥测或分析统计。
 
-TMDB, Steam, Google Books, and Open Library integrations only run when configured or invoked by the user. Do not commit API keys or generated plugin `data.json` files to the repository.
+MediaLog reads and writes only the media paths configured in plugin settings:
 
-TMDB、Steam、Google Books、Open Library 等集成只会在用户配置或触发时使用。不要把 API Key 或插件生成的 `data.json` 提交到仓库。
+MediaLog 只会读取和写入插件设置中配置的媒体路径：
+
+- Movie and TV year files in the configured media folder.
+- 配置的影视文件夹中的年份记录文件。
+- Game and book JSON files configured by the user.
+- 用户配置的游戏和书籍 JSON 文件。
+
+Network requests are limited to user-invoked metadata and image workflows:
+
+网络请求仅限用户触发的元数据和图片流程：
+
+- TMDB requests are made when the user searches for or creates movie / TV records.
+- 用户搜索或创建电影 / 剧集记录时，会向 TMDB 请求元数据。
+- The TMDB API key is stored locally in Obsidian plugin data (`data.json`) and is sent only to TMDB API endpoints.
+- TMDB API key 保存在本地 Obsidian 插件数据文件（`data.json`）中，只会发送到 TMDB API 端点。
+- Remote cover images are loaded from their configured image URLs. If local poster cache is enabled, posters are downloaded into the user's vault.
+- 远程封面会从记录中的图片 URL 加载。如果启用本地海报缓存，海报会下载到用户 vault 中。
+- Game and book data are read from local JSON files. Steam, Google Books, and Open Library URLs may appear as metadata or cover links, but MediaLog does not upload vault content to those services.
+- 游戏和书籍数据从本地 JSON 文件读取。Steam、Google Books、Open Library 的 URL 可能作为元数据或封面链接出现，但 MediaLog 不会向这些服务上传 vault 内容。
+
+Do not commit personal plugin data, API keys, or generated `.obsidian/plugins/medialog/data.json` files to a public repository.
+
+不要把个人插件数据、API Key 或生成的 `.obsidian/plugins/medialog/data.json` 提交到公开仓库。
 
 ## License / 许可证
 

@@ -34,6 +34,10 @@ MediaLog 目前是 beta fork。
 - 针对电影海报和 Steam 横向游戏图优化了响应式卡片布局
 - 界面语言支持跟随 Obsidian、简体中文、繁体中文、英文、日文、韩文、西班牙文、法文、德文和巴西葡萄牙文
 
+## 截图
+
+![MediaLog 卡片墙](image.png)
+
 ## 默认数据路径
 
 ```text
@@ -98,9 +102,21 @@ npm run build
 
 ## 隐私
 
-MediaLog 的记录保存在你的 Obsidian vault 中。
+MediaLog 的记录保存在你的 Obsidian vault 中。插件不提供云服务、外部账号系统、遥测或分析统计。
 
-TMDB、Steam、Google Books、Open Library 等集成只会在用户配置或触发时使用。不要把 API Key 或插件生成的 `data.json` 提交到仓库。
+MediaLog 只会读取和写入插件设置中配置的媒体路径：
+
+- 配置的影视文件夹中的年份记录文件。
+- 用户配置的游戏和书籍 JSON 文件。
+
+网络请求仅限用户触发的元数据和图片流程：
+
+- 用户搜索或创建电影 / 剧集记录时，会向 TMDB 请求元数据。
+- TMDB API key 保存在本地 Obsidian 插件数据文件（`data.json`）中，只会发送到 TMDB API 端点。
+- 远程封面会从记录中的图片 URL 加载。如果启用本地海报缓存，海报会下载到用户 vault 中。
+- 游戏和书籍数据从本地 JSON 文件读取。Steam、Google Books、Open Library 的 URL 可能作为元数据或封面链接出现，但 MediaLog 不会向这些服务上传 vault 内容。
+
+不要把个人插件数据、API Key 或生成的 `.obsidian/plugins/medialog/data.json` 提交到公开仓库。
 
 ## 许可证
 

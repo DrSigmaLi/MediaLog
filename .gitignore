@@ -32,6 +32,8 @@ data.json
 .specify/
 specs/
 tmp/
+backups/
+release-assets/
 docs/
 .superpowers/
 .qoder/

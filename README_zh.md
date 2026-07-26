@@ -1,24 +1,57 @@
 # MediaLog
 
-MediaLog 是一个 Obsidian 插件，用来在同一个卡片墙中记录和浏览影视、游戏、书籍。
+[English README](README.md)
+
+MediaLog 是一个 Obsidian 插件，用来构建个人媒体库，集中记录和浏览电影、剧集、动漫、游戏和书籍。
+
+它把不同类型的媒体记录汇集到同一个卡片墙中，同时把数据保留在你的 Obsidian vault 里，以 Markdown 或 JSON 文件保存。
 
 本项目基于 [MovieLog](https://github.com/zzditto/MovieLog) 修改开发。原项目作者为 tinazz / zzditto，采用 MIT License。
 
+## MediaLog 适合做什么
+
+MediaLog 面向希望在 Obsidian 中长期保存个人观看、游玩、阅读记录的用户。
+
+它不是云服务，也不维护外部数据库。你的记录保存在自己的 vault 中，MediaLog 只会从可配置的本地路径读取数据。
+
 ## 当前状态
 
-这是一个 Beta fork。影视记录流程继承自 MovieLog；游戏和书籍标签页读取由导入/同步脚本生成的结构化 JSON 数据。
+MediaLog 目前是 beta fork。
+
+- 电影和剧集继承 MovieLog 的工作流：TMDB 搜索、记录生成、MovieLog 风格年份文件。
+- 游戏和书籍通过结构化 JSON 文件显示，目前适合由导入或同步脚本生成。
+- 电影 / 剧集 / 动漫 / 自定义媒体分类的分源引导已经完成设计，但还没有完整实现。
 
 ## 功能
 
-- 影视：继承 MovieLog 的 TMDB 搜索、记录生成、卡片墙
-- 顶层标签页：影视 / 游戏 / 书籍
+- 统一卡片墙，顶层标签页为：影视 / 游戏 / 书籍
+- 通过 TMDB 创建电影和剧集记录
+- 从 `gamelog.json` 显示游戏库，支持游戏时间字段
+- 从 `booklog.json` 显示书籍库，兼容 Open Library / Google Books 风格元数据
 - 每个模式都有独立的年份、分类/平台/类型、状态、排序筛选
-- 界面语言支持跟随 Obsidian、简体中文、繁体中文、英文、日文、韩文、西班牙文、法文、德文和巴西葡萄牙文
-- 游戏：读取 `gamelog.json`，支持 Steam 游戏库字段和游戏时间
-- 书籍：读取 `booklog.json`，支持 Open Library/Google Books 风格字段
+- 使用接近 Obsidian 原生体验的图标式排序菜单
 - 支持本地封面和远程封面链接
+- 针对电影海报和 Steam 横向游戏图优化了响应式卡片布局
+- 界面语言支持跟随 Obsidian、简体中文、繁体中文、英文、日文、韩文、西班牙文、法文、德文和巴西葡萄牙文
 
 ## 默认数据路径
+
+```text
+Media/
+├─ Movie Tracker/
+│  └─ MovieLog/
+│     ├─ 2024.md
+│     ├─ 2025.md
+│     └─ 2026.md
+├─ Game Tracker/
+│  └─ GameLog/
+│     └─ gamelog.json
+└─ Book Tracker/
+   └─ BookLog/
+      └─ booklog.json
+```
+
+默认路径：
 
 - 影视：`Media/Movie Tracker/MovieLog`
 - 游戏：`Media/Game Tracker/GameLog/gamelog.json`
@@ -26,16 +59,23 @@ MediaLog 是一个 Obsidian 插件，用来在同一个卡片墙中记录和浏�
 
 这些路径可以在插件设置中修改。
 
-当前 beta 版本仍然使用一个兼容 MovieLog 的影视文件夹来读取电影、剧集和动漫。初始引导规划中包含可选的电影 / 剧集 / 动漫分源，以及自定义媒体分类：
+## 初始引导规划
+
+当前 beta 版本仍然使用一个兼容 MovieLog 的影视文件夹来读取电影、剧集和动漫。
+
+后续规划支持可选的电影、剧集、动漫分源，以及自定义媒体分类：
 
 - 英文：`MEDIALOG_ONBOARDING_STRATEGY.md`
 - 中文：`MEDIALOG_ONBOARDING_STRATEGY_zh.md`
 
-本地化的初始化说明 note 模板放在 `templates/en-US/` 和 `templates/zh-CN/`。
+本地化的初始化说明 note 模板放在：
+
+- `templates/en-US/`
+- `templates/zh-CN/`
 
 ## 安装测试版
 
-把构建后的文件复制到：
+下载最新 Release 中的文件，并复制到：
 
 ```text
 {你的 vault}/.obsidian/plugins/medialog/
@@ -58,7 +98,9 @@ npm run build
 
 ## 隐私
 
-MediaLog 的记录保存在你的 Obsidian vault 中。TMDB、Steam、Google Books、Open Library 等网络请求只在用户配置或触发时使用。不要把 API Key 提交到仓库。
+MediaLog 的记录保存在你的 Obsidian vault 中。
+
+TMDB、Steam、Google Books、Open Library 等集成只会在用户配置或触发时使用。不要把 API Key 或插件生成的 `data.json` 提交到仓库。
 
 ## 许可证
 

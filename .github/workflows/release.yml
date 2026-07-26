@@ -50,14 +50,11 @@ jobs:
             CHANGELOG="Release $TAG_NAME"
           fi
 
-          gh release create "$TAG_NAME" \
-            --title "$TAG_NAME" \
-            --notes "$CHANGELOG" \
-            main.js manifest.json styles.css
-
-      - name: Upload to release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG_NAME=${GITHUB_REF#refs/tags/}
-          gh release upload "$TAG_NAME" main.js manifest.json styles.css --clobber
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" main.js manifest.json styles.css --clobber
+          else
+            gh release create "$TAG_NAME" \
+              --title "$TAG_NAME" \
+              --notes "$CHANGELOG" \
+              main.js manifest.json styles.css
+          fi

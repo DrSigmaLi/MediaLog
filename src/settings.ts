@@ -1,7 +1,7 @@
 /* eslint-disable obsidianmd/ui/sentence-case */
 import { App, PluginSettingTab, Setting } from 'obsidian';
 import MovieLogPlugin from './main';
-import { SortBy, SubHeadingStyle } from './types';
+import { CARD_WALL_ICON_OPTIONS, SortBy, SubHeadingStyle, normalizeCardWallIcon } from './types';
 import { normalizeUiLanguage, SUPPORTED_UI_LANGUAGES, t } from './i18n';
 
 export class MediaLogSettingTab extends PluginSettingTab {
@@ -31,6 +31,21 @@ export class MediaLogSettingTab extends PluginSettingTab {
                     this.plugin.settings.uiLanguage = normalizeUiLanguage(value);
                     await this.plugin.saveSettings();
                     this.display();
+                    });
+            });
+
+        new Setting(containerEl)
+            .setName(t(this.plugin.settings, 'settings.cardWallIcon.name'))
+            .setDesc(t(this.plugin.settings, 'settings.cardWallIcon.desc'))
+            .addDropdown(dropdown => {
+                for (const icon of CARD_WALL_ICON_OPTIONS) {
+                    dropdown.addOption(icon.value, icon.label);
+                }
+                dropdown
+                    .setValue(normalizeCardWallIcon(this.plugin.settings.cardWallIcon))
+                    .onChange(async (value) => {
+                        this.plugin.settings.cardWallIcon = normalizeCardWallIcon(value);
+                        await this.plugin.saveSettings();
                     });
             });
 

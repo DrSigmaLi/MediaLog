@@ -1,6 +1,6 @@
 /* eslint-disable obsidianmd/ui/sentence-case */
-import { App, Modal, Notice, Plugin, Setting, TFile, requestUrl } from 'obsidian';
-import { PluginSettings, DEFAULT_SETTINGS } from './types';
+import { App, Modal, Notice, Plugin, Setting, TFile, requestUrl, setIcon } from 'obsidian';
+import { PluginSettings, DEFAULT_SETTINGS, normalizeCardWallIcon } from './types';
 import { MediaLogSettingTab } from './settings';
 import { SearchModal } from './search-modal';
 import { getMovieDetails, getTVShowDetails, getSeasonDetails, initTmdbCache, getTmdbCacheForPersist, setTmdbCachePersistCallback, TmdbCacheEntry } from './tmdb-api';
@@ -96,13 +96,14 @@ class AddRecordModal extends Modal {
 export default class MovieLogPlugin extends Plugin {
     settings: PluginSettings;
     private writingPaths = new Set<string>();
+    private ribbonIconEl: HTMLElement | null = null;
 
     async onload() {
         await this.loadSettings();
 
         this.registerView(VIEW_TYPE_MEDIALOG, (leaf) => new MediaLogView(leaf, this.settings));
 
-		this.addRibbonIcon('library', 'MediaLog', () => {
+		this.ribbonIconEl = this.addRibbonIcon(this.settings.cardWallIcon, 'MediaLog', () => {
 			void this.activateCardWall();
 		});
 
@@ -292,12 +293,14 @@ export default class MovieLogPlugin extends Plugin {
     async loadSettings() {
         const data = (await this.loadData()) as Record<string, unknown> | null;
         this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
+        this.settings.cardWallIcon = normalizeCardWallIcon(this.settings.cardWallIcon);
         initTmdbCache((data?._tmdbCache as Record<string, TmdbCacheEntry>) || {});
     }
 
     async saveSettings() {
         const data = { ...this.settings, _tmdbCache: getTmdbCacheForPersist() };
         await this.saveData(data);
+        if (this.ribbonIconEl) setIcon(this.ribbonIconEl, this.settings.cardWallIcon);
         this.refreshCardWall();
     }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1] - 2026-07-26
+
+### 新增
+
+- Add a Card wall icon setting with a curated set of Obsidian/Lucide icon options.
+- Update the ribbon and MediaLog view icon from the selected setting.
+
 ## [0.2.0] - 2026-07-26
 
 ### 新增

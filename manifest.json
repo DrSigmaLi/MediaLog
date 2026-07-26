@@ -1,7 +1,7 @@
 {
 	"id": "medialog",
 	"name": "MediaLog",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"minAppVersion": "1.7.2",
 	"description": "Track movies, TV shows, games, and books in a unified Obsidian card wall.",
 	"author": "DrSigmaLi",

@@ -1,6 +1,6 @@
 /* eslint-disable obsidianmd/ui/sentence-case */
 import { App, ItemView, Menu, Modal, Notice, setIcon, Setting, TFile, WorkspaceLeaf } from 'obsidian';
-import { PluginSettings, SortBy } from './types';
+import { PluginSettings, SortBy, normalizeCardWallIcon } from './types';
 import { resolveUiLanguage, t } from './i18n';
 import { SearchModal } from './search-modal';
 import { getMovieDetails } from './tmdb-api';
@@ -97,7 +97,7 @@ export class MediaLogView extends ItemView {
 	}
 
 	getIcon(): string {
-		return 'library';
+		return normalizeCardWallIcon(this.settings.cardWallIcon);
 	}
 
 	async onOpen(): Promise<void> {

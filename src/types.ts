@@ -47,6 +47,7 @@ export interface PluginSettings {
     tmdbApiKey: string;
     tmdbLanguage: string;
     uiLanguage: UiLanguage;
+    cardWallIcon: CardWallIcon;
     defaultSaveFolder: string;
     gameLogPath: string;
     bookLogPath: string;
@@ -75,6 +76,27 @@ export enum SubHeadingStyle {
 }
 
 export type UiLanguage = 'auto' | 'zh-CN' | 'zh-TW' | 'en-US' | 'ja-JP' | 'ko-KR' | 'es-ES' | 'fr-FR' | 'de-DE' | 'pt-BR';
+
+export const CARD_WALL_ICON_OPTIONS = [
+    { value: 'library', label: 'Library' },
+    { value: 'gallery-vertical', label: 'Gallery vertical' },
+    { value: 'clapperboard', label: 'Clapperboard' },
+    { value: 'layout-grid', label: 'Layout grid' },
+    { value: 'film', label: 'Film' },
+    { value: 'tv', label: 'TV' },
+    { value: 'gamepad-2', label: 'Gamepad 2' },
+    { value: 'book-open', label: 'Book open' },
+    { value: 'archive', label: 'Archive' },
+    { value: 'star', label: 'Star' }
+] as const;
+
+export type CardWallIcon = typeof CARD_WALL_ICON_OPTIONS[number]['value'];
+
+export function normalizeCardWallIcon(value: unknown): CardWallIcon {
+    return CARD_WALL_ICON_OPTIONS.some((option) => option.value === value)
+        ? value as CardWallIcon
+        : 'library';
+}
 
 export interface TMDBSearchResult {
     id: number;
@@ -145,6 +167,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
     tmdbApiKey: '',
     tmdbLanguage: 'zh-CN',
     uiLanguage: 'auto',
+    cardWallIcon: 'library',
     defaultSaveFolder: 'Media/Movie Tracker/MovieLog',
     gameLogPath: 'Media/Game Tracker/GameLog/gamelog.json',
     bookLogPath: 'Media/Book Tracker/BookLog/booklog.json',

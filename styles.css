@@ -709,7 +709,8 @@
     max-width: 300px;
 }
 
-.movielog-sort-menu-button {
+.movielog-sort-menu-button,
+.movielog-action-button {
     width: 34px;
     height: 34px;
     flex: 0 0 34px;
@@ -717,9 +718,16 @@
     color: var(--icon-color);
 }
 
-.movielog-sort-menu-button svg {
+.movielog-sort-menu-button svg,
+.movielog-action-button svg {
     width: var(--icon-size);
     height: var(--icon-size);
+}
+
+.movielog-poster-card.is-movie,
+.movielog-poster-card.is-tv,
+.movielog-poster-card.is-anime {
+    cursor: pointer;
 }
 
 @media (max-width: 760px) {
@@ -742,7 +750,8 @@
         max-width: none;
     }
 
-    .movielog-sort-menu-button {
+    .movielog-sort-menu-button,
+    .movielog-action-button {
         flex-basis: 34px;
     }
 }

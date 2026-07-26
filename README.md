@@ -43,6 +43,10 @@ MediaLog 目前是 beta fork。
 - 统一卡片墙，顶层标签页为：影视 / 游戏 / 书籍
 - Movie and TV show records via TMDB
 - 通过 TMDB 创建电影和剧集记录
+- Search and add movies directly from the card wall
+- 可在卡片墙中直接搜索并添加电影
+- Click movie, TV, or anime cards to update status, date, rating, platform, and review
+- 点击电影、剧集、动漫卡片即可修改状态、日期、评分、平台和评价
 - Game library display from `gamelog.json`, including playtime fields
 - 从 `gamelog.json` 显示游戏库，支持游戏时间字段
 - Book library display from `booklog.json`, compatible with Open Library / Google Books style metadata

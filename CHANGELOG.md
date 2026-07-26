@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.0] - 2026-07-26
+
+### 新增
+
+- Add a card-wall search action for creating new movie records directly from TMDB.
+- Add click-to-edit interactions for movie, TV, and anime cards.
+- Support editing watch status, watched date, rating, platform, and review from the card wall.
+
 ## [0.1.1] - 2026-07-26
 
 ### 新增

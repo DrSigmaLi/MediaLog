@@ -1,7 +1,11 @@
 /* eslint-disable obsidianmd/ui/sentence-case */
-import { ItemView, Menu, setIcon, TFile, WorkspaceLeaf } from 'obsidian';
+import { App, ItemView, Menu, Modal, Notice, setIcon, Setting, TFile, WorkspaceLeaf } from 'obsidian';
 import { PluginSettings, SortBy } from './types';
 import { resolveUiLanguage, t } from './i18n';
+import { SearchModal } from './search-modal';
+import { getMovieDetails } from './tmdb-api';
+import { createRecordFile, generateMovieRecord, generateMovieFileName, UserRecordInput } from './record-generator';
+import { reportError } from './utils';
 
 export const VIEW_TYPE_MEDIALOG = 'medialog-wall';
 
@@ -35,6 +39,17 @@ interface ParsedRecord {
 	total_pages?: number;
 	current_page?: number;
 	published_date?: string;
+	source_path?: string;
+	source_heading?: string;
+	source_index?: number;
+}
+
+interface EditableMediaFields {
+	watchDate: string;
+	rating: string;
+	platform: string;
+	status: string;
+	review: string;
 }
 
 interface CacheEntry {
@@ -153,6 +168,9 @@ export class MediaLogView extends ItemView {
 		headerLeft.createDiv({ cls: 'movielog-stats-sub', text: this.statsText(filtered) });
 
 		const filters = header.createDiv({ cls: 'movielog-year-filter' });
+		if (this.selectedMode === 'media') {
+			this.renderAddMovieButton(filters);
+		}
 		this.renderSelect(filters, this.yearFilterLabel(), this.years(), this.selectedYear, (value) => {
 			this.selectedYear = value;
 			this.renderFilteredView(container);
@@ -233,6 +251,62 @@ export class MediaLogView extends ItemView {
 			}
 			menu.showAtMouseEvent(event);
 		});
+	}
+
+	private renderAddMovieButton(container: HTMLElement): void {
+		const addButton = container.createEl('button', {
+			cls: 'clickable-icon movielog-action-button',
+			attr: {
+				'aria-label': t(this.settings, 'action.addMovie'),
+				title: t(this.settings, 'action.addMovie')
+			}
+		});
+		setIcon(addButton, 'search');
+		addButton.addEventListener('click', () => this.openAddMovieSearch());
+	}
+
+	private openAddMovieSearch(): void {
+		if (!this.settings.tmdbApiKey) {
+			new Notice(t(this.settings, 'notice.configureTmdb'));
+			return;
+		}
+		new SearchModal(this.app, this.settings.tmdbApiKey, this.settings.tmdbLanguage, 'movie', (result) => {
+			void (async () => {
+				try {
+					new Notice(t(this.settings, 'notice.fetchingMovie'));
+					const details = await getMovieDetails(result.id, this.settings.tmdbApiKey, this.settings.tmdbLanguage);
+					new MediaLogRecordInputModal(this.app, this.settings, {
+						status: 'completed',
+						watchDate: new Date().toISOString().split('T')[0] || '',
+						rating: '',
+						platform: '',
+				review: ''
+					}, (userInput) => {
+						void (async () => {
+							try {
+								const content = applyReviewToGeneratedContent(generateMovieRecord(details, this.settings, userInput), userInput.review);
+								const fileName = generateMovieFileName(details);
+								const file = await createRecordFile(
+									this.app,
+									content,
+									this.settings.defaultSaveFolder,
+									fileName,
+									userInput.watchDate || null,
+									'movie'
+								);
+								this.fileCache.delete(file.path);
+								await this.doRefresh();
+								new Notice(t(this.settings, 'notice.created', { name: file.basename }));
+							} catch (error) {
+								reportError(t(this.settings, 'error.createRecord'), error);
+							}
+						})();
+					}, 'modal.addRecord.title').open();
+				} catch (error) {
+					reportError(t(this.settings, 'error.fetchMovie'), error);
+				}
+			})();
+		}).open();
 	}
 
 	private sortOptions(): { value: SortBy; direction: SortDirection; label: string }[] {
@@ -394,7 +468,7 @@ export class MediaLogView extends ItemView {
 				const cached = this.fileCache.get(file.path);
 				if (cached && cached.mtime === file.stat.mtime) return cached.records;
 				const content = await this.app.vault.read(file);
-				const records = this.parseYearFileContent(content, file.basename);
+				const records = this.parseYearFileContent(content, file.basename, file.path);
 				this.fileCache.set(file.path, { mtime: file.stat.mtime, records });
 				return records;
 			} catch (error) {
@@ -406,7 +480,7 @@ export class MediaLogView extends ItemView {
 		return results.flat();
 	}
 
-	private parseYearFileContent(content: string, fallbackYear: string): ParsedRecord[] {
+	private parseYearFileContent(content: string, fallbackYear: string, sourcePath: string): ParsedRecord[] {
 		const records: ParsedRecord[] = [];
 		const recordRegex = /## (.+?)\n\n([\s\S]*?)(?=\n## |$)/g;
 		let match;
@@ -455,7 +529,10 @@ export class MediaLogView extends ItemView {
 				overview: overview.trim(),
 				watch_platform: watchFields['观看平台'] || null,
 				review: reviewMatch ? (reviewMatch[1] || '').trim() : null,
-				category
+				category,
+				source_path: sourcePath,
+				source_heading: rawTitle,
+				source_index: match.index
 			};
 
 			if (type === 'tv') {
@@ -513,6 +590,9 @@ export class MediaLogView extends ItemView {
 
 	private renderPosterCard(container: HTMLElement, record: ParsedRecord, colorTheme: string): void {
 		const card = container.createDiv({ cls: `movielog-poster-card ${colorTheme} is-${record.type}` });
+		if (record.type === 'movie' || record.type === 'tv' || record.type === 'anime') {
+			card.addEventListener('click', () => this.openEditMediaRecord(record));
+		}
 
 		if (record.poster) {
 			const posterUrl = record.poster.startsWith('http') ? record.poster : this.resolveLocalPosterUrl(record.poster);
@@ -598,6 +678,43 @@ export class MediaLogView extends ItemView {
 		scoreEl.createSpan({ cls: 'movielog-score-unit', text: '/10' });
 	}
 
+	private openEditMediaRecord(record: ParsedRecord): void {
+		if (!record.source_path || !record.source_heading) return;
+		new MediaLogRecordInputModal(this.app, this.settings, {
+			status: this.statusToModalValue(record.watch_status),
+			watchDate: record.watch_date || '',
+			rating: record.personal_rating !== null && record.personal_rating !== undefined ? String(record.personal_rating) : '',
+			platform: record.watch_platform || '',
+			review: record.review || ''
+		}, (fields) => {
+			void this.updateMediaRecord(record, fields);
+		}).open();
+	}
+
+	private async updateMediaRecord(record: ParsedRecord, fields: EditableMediaFields): Promise<void> {
+		if (!record.source_path || !record.source_heading) return;
+		const file = this.app.vault.getAbstractFileByPath(record.source_path);
+		if (!(file instanceof TFile)) return;
+		try {
+			const content = await this.app.vault.read(file);
+			const updated = updateMediaBlock(content, record.source_heading, fields, record.source_index);
+			await this.app.vault.modify(file, updated);
+			this.fileCache.delete(file.path);
+			await this.doRefresh();
+			new Notice(t(this.settings, 'notice.updated'));
+		} catch (error) {
+			reportError(t(this.settings, 'error.updateRecord'), error);
+		}
+	}
+
+	private statusToModalValue(status: string): string {
+		const value = status.trim();
+		if (['已看完', '已完成', '看完', 'completed', '已观看'].includes(value)) return 'completed';
+		if (['正在观看', 'watching'].includes(value)) return 'watching';
+		if (['已弃剧', 'dropped'].includes(value)) return 'dropped';
+		return 'planned';
+	}
+
 	private typeIcon(record: ParsedRecord): string {
 		if (record.type === 'movie') return '🎬';
 		if (record.type === 'book') return '📚';
@@ -664,11 +781,152 @@ export class MediaLogView extends ItemView {
 	}
 }
 
+class MediaLogRecordInputModal extends Modal {
+	private fields: EditableMediaFields;
+	private settings: PluginSettings;
+	private onSubmit: (fields: EditableMediaFields & UserRecordInput) => void;
+	private titleKey: 'modal.addRecord.title' | 'modal.editRecord.title';
+
+	constructor(
+		app: App,
+		settings: PluginSettings,
+		initial: EditableMediaFields,
+		onSubmit: (fields: EditableMediaFields & UserRecordInput) => void,
+		titleKey: 'modal.addRecord.title' | 'modal.editRecord.title' = 'modal.editRecord.title'
+	) {
+		super(app);
+		this.settings = settings;
+		this.fields = { ...initial };
+		this.onSubmit = onSubmit;
+		this.titleKey = titleKey;
+	}
+
+	onOpen(): void {
+		const { contentEl } = this;
+		contentEl.empty();
+		contentEl.createEl('h2', { text: t(this.settings, this.titleKey) });
+
+		new Setting(contentEl)
+			.setName(t(this.settings, 'modal.status.name'))
+			.setDesc(t(this.settings, 'modal.status.desc'))
+			.addDropdown((dropdown) => dropdown
+				.addOption('planned', t(this.settings, 'modal.status.planned'))
+				.addOption('watching', t(this.settings, 'modal.status.watching'))
+				.addOption('completed', t(this.settings, 'modal.status.completed'))
+				.addOption('dropped', t(this.settings, 'modal.status.dropped'))
+				.setValue(this.fields.status || 'planned')
+				.onChange((value) => this.fields.status = value));
+
+		new Setting(contentEl)
+			.setName(t(this.settings, 'modal.watchDate.name'))
+			.setDesc(t(this.settings, 'modal.watchDate.desc'))
+			.addText((text) => text
+				.setValue(this.fields.watchDate)
+				.onChange((value) => this.fields.watchDate = value.trim()));
+
+		new Setting(contentEl)
+			.setName(t(this.settings, 'modal.rating.name'))
+			.setDesc(t(this.settings, 'modal.rating.desc'))
+			.addText((text) => text
+				.setPlaceholder('0-10')
+				.setValue(this.fields.rating)
+				.onChange((value) => this.fields.rating = value.trim()));
+
+		new Setting(contentEl)
+			.setName(t(this.settings, 'modal.platform.name'))
+			.setDesc(t(this.settings, 'modal.platform.desc'))
+			.addText((text) => text
+				.setValue(this.fields.platform)
+				.onChange((value) => this.fields.platform = value.trim()));
+
+		new Setting(contentEl)
+			.setName(t(this.settings, 'modal.review.name'))
+			.setDesc(t(this.settings, 'modal.review.desc'))
+			.addTextArea((text) => {
+				text
+					.setValue(this.fields.review)
+					.onChange((value) => this.fields.review = value.trim());
+				text.inputEl.rows = 6;
+			});
+
+		new Setting(contentEl)
+			.addButton((button) => button
+				.setButtonText(t(this.settings, 'modal.save'))
+				.setCta()
+				.onClick(() => {
+					this.close();
+					this.onSubmit(this.fields);
+				}));
+	}
+
+	onClose(): void {
+		this.contentEl.empty();
+	}
+}
+
 function normalizeSectionHeaders(block: string): string {
 	return block.replace(
 		/^(?:> )?\*\*(电影信息|本季信息|我的观看记录|观后感|本季观感)\*\*$/gm,
 		'### $1'
 	);
+}
+
+function updateMediaBlock(content: string, heading: string, fields: EditableMediaFields, sourceIndex?: number): string {
+	const headingText = `## ${heading}`;
+	let start = typeof sourceIndex === 'number'
+		? content.indexOf(headingText, Math.max(0, sourceIndex - 2))
+		: content.indexOf(headingText);
+	if (start === -1) start = content.indexOf(headingText);
+	if (start === -1) throw new Error(`Record heading not found: ${heading}`);
+	const next = content.indexOf('\n## ', start + headingText.length);
+	const end = next === -1 ? content.length : next;
+	const block = content.substring(start, end);
+	const updatedBlock = updateReviewSection(
+		updateBoldField(
+			updateBoldField(
+				updateBoldField(
+					updateBoldField(block, '完成日期', fields.status === 'completed' ? fields.watchDate : ''),
+					'我的评分',
+					fields.rating
+				),
+				'观看平台',
+				fields.platform
+			),
+			'观看状态',
+			statusText(fields.status)
+		),
+		fields.review
+	);
+	return content.substring(0, start) + updatedBlock + content.substring(end);
+}
+
+function updateBoldField(content: string, label: string, value: string): string {
+	const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const regex = new RegExp(`(- \\*\\*${escaped}\\*\\*:\\s*)(.*)`, 'm');
+	if (regex.test(content)) return content.replace(regex, (_match, prefix: string) => `${prefix}${value}`);
+	return content;
+}
+
+function updateReviewSection(content: string, review: string): string {
+	return content.replace(
+		/((?:### (?:观后感|本季观感)|> \*\*(?:观后感|本季观感)\*\*)\n\n)([\s\S]*?)(?=\n---|$)/,
+		(_match, prefix: string) => `${prefix}${review || '（请在此处填写你的观后感）'}\n`
+	);
+}
+
+function applyReviewToGeneratedContent(content: string, review: string): string {
+	if (!review) return content;
+	return updateReviewSection(content, review);
+}
+
+function statusText(status: string): string {
+	const statusMap: Record<string, string> = {
+		completed: '已看完',
+		planned: '计划观看',
+		watching: '正在观看',
+		dropped: '已弃剧'
+	};
+	return statusMap[status] || statusMap.planned!;
 }
 
 function readBoldFields(content: string): Record<string, string> {

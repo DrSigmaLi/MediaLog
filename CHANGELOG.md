@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.3] - 2026-07-27
+
+### 新增
+
+- Version bump for the next release.
+
 ## [0.2.2] - 2026-07-26
 
 ### 新增

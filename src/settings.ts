@@ -2,7 +2,7 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
 import MovieLogPlugin from './main';
 import { SortBy, SubHeadingStyle } from './types';
-import { t } from './i18n';
+import { normalizeUiLanguage, SUPPORTED_UI_LANGUAGES, t } from './i18n';
 
 export class MediaLogSettingTab extends PluginSettingTab {
     plugin: MovieLogPlugin;
@@ -21,16 +21,18 @@ export class MediaLogSettingTab extends PluginSettingTab {
         new Setting(containerEl)
             .setName(t(this.plugin.settings, 'settings.uiLanguage.name'))
             .setDesc(t(this.plugin.settings, 'settings.uiLanguage.desc'))
-            .addDropdown(dropdown => dropdown
-                .addOption('auto', t(this.plugin.settings, 'settings.uiLanguage.auto'))
-                .addOption('zh-CN', '简体中文')
-                .addOption('en-US', 'English')
-                .setValue(this.plugin.settings.uiLanguage)
-                .onChange(async (value) => {
-                    this.plugin.settings.uiLanguage = value === 'en-US' || value === 'zh-CN' ? value : 'auto';
+            .addDropdown(dropdown => {
+                for (const language of SUPPORTED_UI_LANGUAGES) {
+                    dropdown.addOption(language.value, language.label(this.plugin.settings));
+                }
+                dropdown
+                    .setValue(this.plugin.settings.uiLanguage)
+                    .onChange(async (value) => {
+                    this.plugin.settings.uiLanguage = normalizeUiLanguage(value);
                     await this.plugin.saveSettings();
                     this.display();
-                }));
+                    });
+            });
 
         new Setting(containerEl)
             .setName('TMDB API key')

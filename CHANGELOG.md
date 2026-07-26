@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.1] - 2026-07-26
+
+### 新增
+
+- Add common interface language options: Traditional Chinese, Japanese, Korean, Spanish, French, German, and Brazilian Portuguese.
+- Add automatic Obsidian locale detection for the new UI languages.
+- Add localized onboarding/status labels for the expanded language set, with English fallback for incomplete strings.
+
+### 修复
+
+- Fix `version-bump.mjs` so each plugin version is written to `versions.json` even when it shares the same `minAppVersion`.
+
 ## [0.1.0] - 2026-07-25
 
 ### 新增

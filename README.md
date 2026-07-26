@@ -13,7 +13,7 @@ MediaLog is currently a beta fork. The movie and TV show workflow is inherited f
 - Movies and TV shows via TMDB, inherited from MovieLog
 - A unified card wall with top-level tabs: Media, Games, Books
 - Mode-aware filters for year, category/platform/type, status, and sorting
-- Interface language setting: follow Obsidian, Simplified Chinese, or English
+- Interface language setting: follow Obsidian, Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish, French, German, or Brazilian Portuguese
 - Steam game library display from `gamelog.json`
 - Book metadata display from `booklog.json`, with Open Library compatible fields
 - Local or remote cover support

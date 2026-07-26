@@ -13,7 +13,7 @@ MediaLog 是一个 Obsidian 插件，用来在同一个卡片墙中记录和浏�
 - 影视：继承 MovieLog 的 TMDB 搜索、记录生成、卡片墙
 - 顶层标签页：影视 / 游戏 / 书籍
 - 每个模式都有独立的年份、分类/平台/类型、状态、排序筛选
-- 界面语言支持跟随 Obsidian、简体中文和英文
+- 界面语言支持跟随 Obsidian、简体中文、繁体中文、英文、日文、韩文、西班牙文、法文、德文和巴西葡萄牙文
 - 游戏：读取 `gamelog.json`，支持 Steam 游戏库字段和游戏时间
 - 书籍：读取 `booklog.json`，支持 Open Library/Google Books 风格字段
 - 支持本地封面和远程封面链接

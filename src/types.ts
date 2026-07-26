@@ -74,7 +74,7 @@ export enum SubHeadingStyle {
     BOLD = 'bold'
 }
 
-export type UiLanguage = 'auto' | 'zh-CN' | 'en-US';
+export type UiLanguage = 'auto' | 'zh-CN' | 'zh-TW' | 'en-US' | 'ja-JP' | 'ko-KR' | 'es-ES' | 'fr-FR' | 'de-DE' | 'pt-BR';
 
 export interface TMDBSearchResult {
     id: number;

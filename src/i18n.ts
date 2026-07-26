@@ -26,6 +26,7 @@ const translations = {
 		'settings.uiLanguage.auto': '跟随 Obsidian',
 		'settings.cardWallIcon.name': '卡片墙图标',
 		'settings.cardWallIcon.desc': '用于侧边栏和卡片墙视图标签的 Obsidian 内置图标',
+		'settings.tmdbApiKey.name': 'TMDB API key',
 		'settings.tmdbApiKey.desc': '在 themoviedb.org 注册获取免费 API key',
 		'settings.tmdbApiKey.placeholder': '输入你的 TMDB API key',
 		'settings.toggleApiKey': '显示/隐藏 API key',
@@ -166,6 +167,7 @@ const translations = {
 		'settings.uiLanguage.auto': 'Follow Obsidian',
 		'settings.cardWallIcon.name': 'Card wall icon',
 		'settings.cardWallIcon.desc': 'Obsidian built-in icon used for the ribbon and card wall view tab',
+		'settings.tmdbApiKey.name': 'TMDB API key',
 		'settings.tmdbApiKey.desc': 'Register at themoviedb.org to get a free API key',
 		'settings.tmdbApiKey.placeholder': 'Enter your TMDB API key',
 		'settings.toggleApiKey': 'Show/hide API key',
@@ -848,7 +850,7 @@ export function normalizeUiLanguage(language: string | undefined): UiLanguage {
 }
 
 function detectObsidianLanguage(): ResolvedUiLanguage {
-	const locale = moment.locale() || globalThis.navigator?.language || '';
+	const locale = moment.locale() || window.navigator.language || '';
 	const normalized = locale.toLowerCase();
 	if (normalized.startsWith('zh-tw') || normalized.startsWith('zh-hk') || normalized.startsWith('zh-mo')) return 'zh-TW';
 	if (normalized.startsWith('zh')) return 'zh-CN';

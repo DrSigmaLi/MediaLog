@@ -1,4 +1,3 @@
-/* eslint-disable obsidianmd/ui/sentence-case */
 import { App, ItemView, Menu, Modal, Notice, setIcon, Setting, TFile, WorkspaceLeaf } from 'obsidian';
 import { PluginSettings, SortBy, normalizeCardWallIcon } from './types';
 import { resolveUiLanguage, t } from './i18n';
@@ -93,7 +92,7 @@ export class MediaLogView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return 'MediaLog';
+		return 'Media log';
 	}
 
 	getIcon(): string {
@@ -520,7 +519,7 @@ export class MediaLogView extends ItemView {
 			if (!livePaths.has(path)) this.fileCache.delete(path);
 		}
 
-		const results = await Promise.all(files.map(async (file) => {
+		const results: ParsedRecord[][] = await Promise.all(files.map(async (file) => {
 			try {
 				const cached = this.fileCache.get(file.path);
 				if (cached && cached.mtime === file.stat.mtime) return cached.records;

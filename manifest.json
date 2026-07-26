@@ -3,7 +3,7 @@
 	"name": "MediaLog",
 	"version": "0.2.2",
 	"minAppVersion": "1.7.2",
-	"description": "Track movies, TV shows, games, and books in a unified Obsidian card wall.",
+	"description": "Track movies, TV shows, games, and books in a unified card wall.",
 	"author": "DrSigmaLi",
 	"isDesktopOnly": true
 }

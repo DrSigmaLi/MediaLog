@@ -1,4 +1,3 @@
-/* eslint-disable obsidianmd/ui/sentence-case */
 import { App, Modal, Notice, Plugin, Setting, TFile, requestUrl, setIcon } from 'obsidian';
 import { PluginSettings, DEFAULT_SETTINGS, normalizeCardWallIcon } from './types';
 import { MediaLogSettingTab } from './settings';
@@ -103,7 +102,7 @@ export default class MovieLogPlugin extends Plugin {
 
         this.registerView(VIEW_TYPE_MEDIALOG, (leaf) => new MediaLogView(leaf, this.settings));
 
-		this.ribbonIconEl = this.addRibbonIcon(this.settings.cardWallIcon, 'MediaLog', () => {
+		this.ribbonIconEl = this.addRibbonIcon(this.settings.cardWallIcon, 'Media log', () => {
 			void this.activateCardWall();
 		});
 

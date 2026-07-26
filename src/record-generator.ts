@@ -2,6 +2,7 @@ import { App, TFile } from 'obsidian';
 import { TMDBMovieDetails, TMDBTVShowDetails, TMDBSeasonDetails, PluginSettings, SubHeadingStyle } from './types';
 import { buildPosterUrl } from './tmdb-api';
 import { sortMarkdownRecords } from './sort-records';
+import { resolveUiLanguage } from './i18n';
 
 export interface UserRecordInput {
     year?: string;
@@ -16,6 +17,7 @@ export function generateMovieRecord(
     settings: PluginSettings,
     userInput?: UserRecordInput
 ): string {
+    const isEnglish = resolveUiLanguage(settings.uiLanguage) === 'en-US';
     const posterUrl = buildPosterUrl(movie.poster_path, 'original') || '';
     const tmdbLink = `https://www.themoviedb.org/movie/${movie.id}`;
     const genres = movie.genres.map(g => g.name);
@@ -23,40 +25,82 @@ export function generateMovieRecord(
     const today = new Date().toISOString().split('T')[0];
     const watchDate = userInput?.watchDate || today;
     const status = userInput?.status || 'planned';
-    const statusText: Record<string, string> = {
-        'completed': '已看完',
-        'planned': '计划观看',
-        'watching': '正在观看',
-        'dropped': '已弃剧'
-    };
+    const statusText: Record<string, string> = isEnglish
+        ? {
+            'completed': 'Watched',
+            'planned': 'To Watch',
+            'watching': 'Watching',
+            'dropped': 'Dropped'
+        }
+        : {
+            'completed': '已看完',
+            'planned': '计划观看',
+            'watching': '正在观看',
+            'dropped': '已弃剧'
+        };
+    const labels = isEnglish
+        ? {
+            info: 'Movie Info',
+            record: 'My Watch Record',
+            review: 'Review',
+            type: 'Genres',
+            rating: 'Rating',
+            runtime: 'Runtime',
+            release: 'Release Date',
+            overview: 'Overview',
+            recordDate: 'Record Date',
+            completedDate: 'Completed Date',
+            myRating: 'My Rating',
+            platform: 'Platform',
+            watchStatus: 'Status',
+            noOverview: 'No overview available.',
+            noReview: 'Write your review here.'
+        }
+        : {
+            info: '电影信息',
+            record: '我的观看记录',
+            review: '观后感',
+            type: '类型',
+            rating: '评分',
+            runtime: '片长',
+            release: '上映日期',
+            overview: '剧情简介',
+            recordDate: '记录日期',
+            completedDate: '完成日期',
+            myRating: '我的评分',
+            platform: '观看平台',
+            watchStatus: '观看状态',
+            noOverview: '暂无简介',
+            noReview: '请在此处填写你的观后感'
+        };
 
     const h = (title: string) => settings.subHeadingStyle === SubHeadingStyle.BOLD ? `> **${title}**` : `### ${title}`;
 
     return `## 🎬 ${movie.title}
 
-${h('电影信息')}
+${h(labels.info)}
 
-![宣传海报|350](${posterUrl})
+![${isEnglish ? 'Poster' : '宣传海报'}|350](${posterUrl})
 
-- **类型**: ${genres.join('、') || '未知'}
+- **${labels.type}**: ${genres.join('、') || (isEnglish ? 'Unknown' : '未知')}
 - **TMDB ID**: ${movie.id}
 - **TMDB链接**: ${tmdbLink}
-- **评分**: ★ ${movie.vote_average?.toFixed(1) || '?'}/10（${movie.vote_count || 0}人）
-- **片长**: ${duration}分钟
-- **上映日期**: ${movie.release_date || '未知'}
-- **剧情简介**: ${movie.overview || '暂无简介'}
+- **${labels.rating}**: ★ ${movie.vote_average?.toFixed(1) || '?'}/10（${movie.vote_count || 0}人）
+- **${labels.runtime}**: ${duration}${isEnglish ? ' min' : '分钟'}
+- **${labels.release}**: ${movie.release_date || (isEnglish ? 'Unknown' : '未知')}
+- **${labels.overview}**: ${movie.overview || labels.noOverview}
 
-${h('我的观看记录')}
+${h(labels.record)}
 
-- **记录日期**: ${today}
-- **完成日期**: ${status === 'completed' ? watchDate : ''}
-- **我的评分**: ${userInput?.rating || ''}
-- **观看平台**: ${userInput?.platform || ''}
-- **观看状态**: ${statusText[status] || '已看完'}
+- **${labels.recordDate}**: ${today}
+- **${labels.completedDate}**: ${status === 'completed' ? watchDate : ''}
+- **${labels.myRating}**: ${userInput?.rating || ''}
+- **${labels.platform}**: ${userInput?.platform || ''}
+- **${labels.watchStatus}**: ${statusText[status] || (isEnglish ? 'Watched' : '已看完')}
 
-${h('观后感')}
+${h(labels.review)}
 
-（请在此处填写你的观后感）
+${isEnglish ? labels.noReview : '（请在此处填写你的观后感）'}
 
 ---
 
@@ -69,6 +113,7 @@ export function generateTVRecord(
     settings: PluginSettings,
     userInput?: UserRecordInput
 ): string {
+    const isEnglish = resolveUiLanguage(settings.uiLanguage) === 'en-US';
     const posterPath = season.poster_path || show.poster_path;
     const posterUrl = buildPosterUrl(posterPath, 'original') || '';
     const tmdbLink = `https://www.themoviedb.org/tv/${show.id}/season/${season.season_number}`;
@@ -81,43 +126,91 @@ export function generateTVRecord(
     const today = new Date().toISOString().split('T')[0];
     const watchDate = userInput?.watchDate || today;
     const status = userInput?.status || 'planned';
-    const statusText: Record<string, string> = {
-        'completed': '已看完',
-        'planned': '计划观看',
-        'watching': '正在观看',
-        'dropped': '已弃剧'
-    };
+    const statusText: Record<string, string> = isEnglish
+        ? {
+            'completed': 'Watched',
+            'planned': 'To Watch',
+            'watching': 'Watching',
+            'dropped': 'Dropped'
+        }
+        : {
+            'completed': '已看完',
+            'planned': '计划观看',
+            'watching': '正在观看',
+            'dropped': '已弃剧'
+        };
+    const labels = isEnglish
+        ? {
+            info: 'Season Info',
+            record: 'My Watch Record',
+            review: 'Season Notes',
+            type: 'Genres',
+            showRating: 'Show Rating',
+            seasonRating: 'Season Rating',
+            seasonName: 'Season Name',
+            episodes: 'Episodes',
+            airYear: 'Air Year',
+            overview: 'Season Overview',
+            recordDate: 'Record Date',
+            completedDate: 'Completed Date',
+            watchProgress: 'Watch Progress',
+            myRating: 'My Rating',
+            platform: 'Platform',
+            watchStatus: 'Status',
+            noOverview: 'No overview available.',
+            noReview: 'Write your season notes here.'
+        }
+        : {
+            info: '本季信息',
+            record: '我的观看记录',
+            review: '本季观感',
+            type: '类型',
+            showRating: '剧评分',
+            seasonRating: '季评分',
+            seasonName: '季名',
+            episodes: '集数',
+            airYear: '播出年份',
+            overview: '本季简介',
+            recordDate: '记录日期',
+            completedDate: '完成日期',
+            watchProgress: '观看进度',
+            myRating: '我的评分',
+            platform: '观看平台',
+            watchStatus: '观看状态',
+            noOverview: '暂无简介',
+            noReview: '请在此处填写你的观后感'
+        };
 
     const h = (title: string) => settings.subHeadingStyle === SubHeadingStyle.BOLD ? `> **${title}**` : `### ${title}`;
 
     return `## 📺 ${show.name} - ${season.name}
 
-${h('本季信息')}
+${h(labels.info)}
 
-![宣传海报|350](${posterUrl})
+![${isEnglish ? 'Poster' : '宣传海报'}|350](${posterUrl})
 
-- **类型**: ${genres.join('、') || '未知'}
+- **${labels.type}**: ${genres.join('、') || (isEnglish ? 'Unknown' : '未知')}
 - **TMDB ID**: ${show.id}
 - **TMDB链接**: ${tmdbLink}
-- **剧评分**: ★ ${show.vote_average?.toFixed(1) || '?'}/10（${show.vote_count || 0}人）
-- **季评分**: ★ ${seasonRating}/10
-- **季名**: ${season.name}
-- **集数**: ${episodeCount}集
-- **播出年份**: ${year || '未知'}
-- **本季简介**: ${season.overview || show.overview || '暂无简介'}
+- **${labels.showRating}**: ★ ${show.vote_average?.toFixed(1) || '?'}/10（${show.vote_count || 0}人）
+- **${labels.seasonRating}**: ★ ${seasonRating}/10
+- **${labels.seasonName}**: ${season.name}
+- **${labels.episodes}**: ${episodeCount}${isEnglish ? '' : '集'}
+- **${labels.airYear}**: ${year || (isEnglish ? 'Unknown' : '未知')}
+- **${labels.overview}**: ${season.overview || show.overview || labels.noOverview}
 
-${h('我的观看记录')}
+${h(labels.record)}
 
-- **记录日期**: ${today}
-- **完成日期**: ${status === 'completed' ? watchDate : ''}
-- **观看进度**: ${status === 'completed' ? episodeCount : 0}/${episodeCount}集
-- **我的评分**: ${userInput?.rating || ''}
-- **观看平台**: ${userInput?.platform || ''}
-- **观看状态**: ${statusText[status] || '已看完'}
+- **${labels.recordDate}**: ${today}
+- **${labels.completedDate}**: ${status === 'completed' ? watchDate : ''}
+- **${labels.watchProgress}**: ${status === 'completed' ? episodeCount : 0}/${episodeCount}${isEnglish ? ' episodes' : '集'}
+- **${labels.myRating}**: ${userInput?.rating || ''}
+- **${labels.platform}**: ${userInput?.platform || ''}
+- **${labels.watchStatus}**: ${statusText[status] || (isEnglish ? 'Watched' : '已看完')}
 
-${h('本季观感')}
+${h(labels.review)}
 
-（请在此处填写你的观后感）
+${isEnglish ? labels.noReview : '（请在此处填写你的观后感）'}
 
 ---
 
@@ -130,7 +223,8 @@ export async function appendToYearFile(
     folder: string,
     watchDate: string | null,
     contentType: 'movie' | 'tv',
-    writingPaths: Set<string>
+    writingPaths: Set<string>,
+    isEnglish: boolean = false
 ): Promise<TFile> {
     const folderPath = folder.replace(/^\/|\/$/g, '');
     const year = watchDate ? watchDate.substring(0, 4) : new Date().getFullYear().toString();
@@ -146,7 +240,7 @@ total_movies: ${contentType === 'movie' ? 1 : 0}
 total_tv_shows: ${contentType === 'tv' ? 1 : 0}
 ---
 
-# ${year}年观影记录
+# ${year}${isEnglish ? ' Media Log' : '年观影记录'}
 
 ${content}
 `;
@@ -167,7 +261,7 @@ ${content}
     const isMovie = contentType === 'movie';
     const updatedContent = updateYearFileStats(existingContent, isMovie);
 
-    const insertAfter = `# ${year}年观影记录\n\n`;
+    const insertAfter = isEnglish ? `# ${year} Media Log\n\n` : `# ${year}年观影记录\n\n`;
     const insertIndex = updatedContent.indexOf(insertAfter);
     let newContent: string;
     if (insertIndex !== -1) {
@@ -209,7 +303,8 @@ export async function createRecordFile(
     writingPaths?: Set<string>
 ): Promise<TFile> {
     if (watchDate !== undefined && contentType) {
-        return appendToYearFile(app, content, folder, watchDate, contentType, writingPaths ?? new Set());
+        const isEnglish = content.includes('Movie Info') || content.includes('Season Info');
+        return appendToYearFile(app, content, folder, watchDate, contentType, writingPaths ?? new Set(), isEnglish);
     }
 
     const folderPath = folder.replace(/^\/|\/$/g, '');

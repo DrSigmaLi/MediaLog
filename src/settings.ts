@@ -1,4 +1,3 @@
-/* eslint-disable obsidianmd/ui/sentence-case */
 import { App, PluginSettingTab, Setting } from 'obsidian';
 import MovieLogPlugin from './main';
 import { CARD_WALL_ICON_OPTIONS, SortBy, SubHeadingStyle, normalizeCardWallIcon } from './types';
@@ -50,7 +49,7 @@ export class MediaLogSettingTab extends PluginSettingTab {
             });
 
         new Setting(containerEl)
-            .setName('TMDB API key')
+            .setName(t(this.plugin.settings, 'settings.tmdbApiKey.name'))
             .setDesc(t(this.plugin.settings, 'settings.tmdbApiKey.desc'))
             .addText(text => {
                 text
@@ -82,10 +81,10 @@ export class MediaLogSettingTab extends PluginSettingTab {
             .setName(t(this.plugin.settings, 'settings.mediaFolder.name'))
             .setDesc(t(this.plugin.settings, 'settings.mediaFolder.desc'))
             .addText(text => text
-                .setPlaceholder('Media/Movie Tracker/MovieLog')
+                .setPlaceholder('Media/movie tracker/movie log')
                 .setValue(this.plugin.settings.defaultSaveFolder)
                 .onChange(async (value) => {
-                    this.plugin.settings.defaultSaveFolder = value.trim() || 'Media/Movie Tracker/MovieLog';
+                    this.plugin.settings.defaultSaveFolder = value.trim() || 'Media/movie tracker/movie log';
                     await this.plugin.saveSettings();
                 }));
 
@@ -93,10 +92,10 @@ export class MediaLogSettingTab extends PluginSettingTab {
             .setName(t(this.plugin.settings, 'settings.gameJson.name'))
             .setDesc(t(this.plugin.settings, 'settings.gameJson.desc'))
             .addText(text => text
-                .setPlaceholder('Media/Game Tracker/GameLog/gamelog.json')
+                .setPlaceholder('Media/game tracker/game log/gamelog.json')
                 .setValue(this.plugin.settings.gameLogPath)
                 .onChange(async (value) => {
-                    this.plugin.settings.gameLogPath = value.trim() || 'Media/Game Tracker/GameLog/gamelog.json';
+                    this.plugin.settings.gameLogPath = value.trim() || 'Media/game tracker/game log/gamelog.json';
                     await this.plugin.saveSettings();
                 }));
 
@@ -104,10 +103,10 @@ export class MediaLogSettingTab extends PluginSettingTab {
             .setName(t(this.plugin.settings, 'settings.bookJson.name'))
             .setDesc(t(this.plugin.settings, 'settings.bookJson.desc'))
             .addText(text => text
-                .setPlaceholder('Media/Book Tracker/BookLog/booklog.json')
+                .setPlaceholder('Media/book tracker/book log/booklog.json')
                 .setValue(this.plugin.settings.bookLogPath)
                 .onChange(async (value) => {
-                    this.plugin.settings.bookLogPath = value.trim() || 'Media/Book Tracker/BookLog/booklog.json';
+                    this.plugin.settings.bookLogPath = value.trim() || 'Media/book tracker/book log/booklog.json';
                     await this.plugin.saveSettings();
                 }));
 

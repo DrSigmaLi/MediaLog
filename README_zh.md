@@ -1,129 +1,103 @@
 # MediaLog
 
-[English README](README.md)
+**把看过的影视、玩过的游戏、读过的书放在同一面墙上，记录就是你 Obsidian 仓库里的普通文件。**
 
-MediaLog 是一个 Obsidian 插件，用来构建个人媒体库，集中记录和浏览电影、剧集、动漫、游戏和书籍。
+适合已经用 Obsidian 记笔记，也想把观影、游戏和阅读记在一起，又不想再注册一个账号的人。
 
-它把不同类型的媒体记录汇集到同一个卡片墙中，同时把数据保留在你的 Obsidian vault 里，以 Markdown 或 JSON 文件保存。
+[English](README.md) · **简体中文**
 
-本项目基于 [MovieLog](https://github.com/zzditto/MovieLog) 修改开发。原项目作者为 tinazz / zzditto，采用 MIT License。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-zh-dark.png">
+  <img alt="左边是一份 Markdown 文件里的电影记录，右边是同一条记录在 MediaLog 卡片墙上的样子。" src="docs/images/hero-zh-light.png">
+</picture>
 
-## MediaLog 适合做什么
+<sub>左边是 Markdown 文件，右边是 MediaLog 根据它画出来的墙。本页所有片名、书名、游戏名和封面都是虚构的。</sub>
 
-MediaLog 面向希望在 Obsidian 中长期保存个人观看、游玩、阅读记录的用户。
+[**在 Obsidian 里安装**](https://community.obsidian.md/plugins/medialog) · [开始使用](#开始使用) · [功能](#功能) · [目前的限制](#目前的限制)
 
-它不是云服务，也不维护外部数据库。你的记录保存在自己的 vault 中，MediaLog 只会从可配置的本地路径读取数据。
+## 为什么用 MediaLog
 
-## 当前状态
+### 墙只是界面，文件是你的
 
-MediaLog 目前是 beta fork。
+点开一张卡片，改状态、日期、评分或观后感，保存。MediaLog 只改文件里的那几行。哪天卸载了，记录都还在，任何编辑器都能打开。
 
-- 电影和剧集继承 MovieLog 的工作流：TMDB 搜索、记录生成、MovieLog 风格年份文件。
-- 游戏和书籍通过结构化 JSON 文件显示，目前适合由导入或同步脚本生成。
-- 电影 / 剧集 / 动漫 / 自定义媒体分类的分源引导已经完成设计，但还没有完整实现。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/edit-zh-dark.gif">
+  <img alt="动画：点开一张卡片，填写日期、评分、平台和观后感，Markdown 文件里被改动的五行随之亮起。" src="docs/images/edit-zh-light.gif">
+</picture>
+
+### 游戏和书与影视并排
+
+三个标签页，同一种样子。游戏显示玩了多少小时，书显示页数和读完的日期。可以按年份、平台或类型、状态筛选，按日期、评分或标题排序。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/games-zh-dark.png">
+  <img alt="游戏标签页：横版封面、平台、发行日期、游戏时间和个人评分。" src="docs/images/games-zh-light.png" width="49%">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/books-zh-dark.png">
+  <img alt="书籍标签页：封面、类型、出版日期、页数和个人评分。" src="docs/images/books-zh-light.png" width="49%">
+</picture>
+
+### 影视信息自动填好
+
+按片名搜索，封面、类型、片长、上映日期和简介来自 [TMDB](https://www.themoviedb.org/)，剧集按季记录。你只写数据库里没有的部分：什么时候看的，在哪里看的，觉得怎么样。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/search-zh-dark.png">
+  <img alt="搜索对话框：输入片名后，出现三个带封面、年份和评分的结果。" src="docs/images/search-zh-light.png" width="80%">
+</picture>
+
+## 开始使用
+
+1. **安装。** 在 Obsidian 里打开「设置 → 第三方插件 → 浏览」，搜索 MediaLog，或点[这个链接](https://community.obsidian.md/plugins/medialog)，然后启用。
+2. **打开卡片墙。** 在命令面板运行「MediaLog: 打开卡片墙」，点「创建默认 Media 媒体库」。
+3. **添加记录。** 点 **+**。游戏和书直接填写即可；添加影视前，先在插件设置里填入免费的 [TMDB API Key](https://www.themoviedb.org/settings/api)。
+
+原来用 [MovieLog](https://github.com/zzditto/MovieLog)？把「影视记录文件夹」指向原来的文件夹就行，MediaLog 读取同样的年份文件。
 
 ## 功能
 
-- 统一卡片墙，顶层标签页为：影视 / 游戏 / 书籍
-- 通过 TMDB 创建电影和剧集记录
-- 在卡片墙中通过“添加新记录”按钮创建电影或剧集记录
-- 通过“添加新记录”菜单手动添加游戏和书籍记录
-- 使用放大镜搜索当前标签页中已经添加的记录
-- 从 `gamelog.json` 显示游戏库，支持游戏时间字段
-- 从 `booklog.json` 显示书籍库，兼容 Open Library / Google Books 风格元数据
-- 每个模式都有独立的年份、分类/平台/类型、状态、排序筛选
-- 排序菜单支持按观看日期、添加时间、上映/出版日期、评分和标题排序
-- 使用接近 Obsidian 原生体验的图标式排序菜单
-- 支持本地封面和远程封面链接
-- 针对电影海报和 Steam 横向游戏图优化了响应式卡片布局
-- 界面语言支持跟随 Obsidian、简体中文、繁体中文、英文、日文、韩文、西班牙文、法文、德文和巴西葡萄牙文
+| | 电影、剧集、动漫 | 游戏 | 书 |
+|---|---|---|---|
+| 在墙上添加 | 搜索 TMDB | 手动填写 | 手动填写 |
+| 在墙上修改 | 状态、日期、评分、平台、观后感 | 在文件里改 | 在文件里改 |
+| 保存为 | 每年一个 Markdown 文件 | 一个 JSON 文件 | 一个 JSON 文件 |
+| 卡片显示 | 封面、类型、片长或集数、TMDB 评分、你的评分 | 封面、平台、游戏时间、你的评分 | 封面、类型、页数、读完日期、你的评分 |
 
-## 截图
+- **查找：** 在当前标签页内搜索；按年份、类别或平台、状态筛选。
+- **排序：** 按观看、游玩或阅读日期、添加日期、上映或出版日期、评分、标题，正序倒序都可以。
+- **封面：** 用网络图片或仓库里的图片。可选：把 TMDB 海报存进仓库，离线也能看（默认关闭）。
+- **界面语言：** 简体中文、繁體中文、英语、日语、韩语、西班牙语、法语、德语、巴西葡萄牙语。较新的几种语言里，有些文字还是英文。
+- **适应你的仓库：** 跟随深色和浅色主题，放进侧栏会自动变窄，所有路径都能改，侧边栏图标可以自选。
 
-![MediaLog 影视卡片墙](Movies.png)
+想把已有的记录批量导入？见[文件格式](docs/DATA_FORMAT.md)（英文）。
 
-![MediaLog 游戏卡片墙](Games.png)
+## 目前的限制
 
-## 默认数据路径
-
-```text
-Media/
-├─ Movie Tracker/
-│  └─ MovieLog/
-│     ├─ 2024.md
-│     ├─ 2025.md
-│     └─ 2026.md
-├─ Game Tracker/
-│  └─ GameLog/
-│     └─ gamelog.json
-└─ Book Tracker/
-   └─ BookLog/
-      └─ booklog.json
-```
-
-默认路径：
-
-- 影视：`Media/Movie Tracker/MovieLog`
-- 游戏：`Media/Game Tracker/GameLog/gamelog.json`
-- 书籍：`Media/Book Tracker/BookLog/booklog.json`
-
-这些路径可以在插件设置中修改。
-
-## 初始引导规划
-
-当前 beta 版本仍然使用一个兼容 MovieLog 的影视文件夹来读取电影、剧集和动漫。
-
-后续规划支持可选的电影、剧集、动漫分源，以及自定义媒体分类：
-
-- 英文：`MEDIALOG_ONBOARDING_STRATEGY.md`
-- 中文：`MEDIALOG_ONBOARDING_STRATEGY_zh.md`
-
-本地化的初始化说明 note 模板放在：
-
-- `templates/en-US/`
-- `templates/zh-CN/`
-
-## 安装测试版
-
-下载最新 Release 中的文件，并复制到：
-
-```text
-{你的 vault}/.obsidian/plugins/medialog/
-```
-
-需要三个文件：
-
-- `manifest.json`
-- `main.js`
-- `styles.css`
-
-然后在 Obsidian 的第三方插件设置中启用 MediaLog。
-
-## 构建
-
-```bash
-npm install
-npm run build
-```
+- 只支持桌面版，需要 Obsidian 1.7.2 或更新版本。仍是测试版。
+- 没有 TMDB Key 就不能添加影视；TMDB 里没有的作品，不能从墙上添加。
+- 游戏和书要在 JSON 文件里修改，不能在墙上改。游戏时间和页数也写在那里，添加时的表单还没有这两栏。
+- 没有内置 Steam 或图书网站的导入。
+- MediaLog 不会删除记录。要删，请在文件里删。
+- Obsidian 自带的「文件恢复」只保留 Markdown 文件的旧版本，不包括 JSON。请照常备份仓库。
 
 ## 隐私
 
-MediaLog 的记录保存在你的 Obsidian vault 中。插件不提供云服务、外部账号系统、遥测或分析统计。
+没有账号，没有统计，没有我们的服务器。MediaLog 只读写设置里填写的路径。
 
-MediaLog 只会读取和写入插件设置中配置的媒体路径：
+只在两种情况下联网：添加影视时，把你的搜索词和 API Key 发给 TMDB；封面是网址时，从那个网址加载。Key 保存在仓库里插件的 `data.json` 中，不要公开这个文件。
 
-- 配置的影视文件夹中的年份记录文件。
-- 用户配置的游戏和书籍 JSON 文件。
+## 接下来
 
-网络请求仅限用户触发的元数据和图片流程：
+计划中：电影、剧集、动漫分开放在各自的文件夹，以及自定义分类。目前还没有做。
 
-- 用户搜索或创建电影 / 剧集记录时，会向 TMDB 请求元数据。
-- TMDB API key 保存在本地 Obsidian 插件数据文件（`data.json`）中，只会发送到 TMDB API 端点。
-- 远程封面会从记录中的图片 URL 加载。如果启用本地海报缓存，海报会下载到用户 vault 中。
-- 游戏和书籍数据从本地 JSON 文件读取。Steam、Google Books、Open Library 的 URL 可能作为元数据或封面链接出现，但 MediaLog 不会向这些服务上传 vault 内容。
+想法和问题请[提 issue](https://github.com/DrSigmaLi/MediaLog/issues)。想自己构建，见[开发说明](docs/DEVELOPMENT.md)（英文）。
 
-不要把个人插件数据、API Key 或生成的 `.obsidian/plugins/medialog/data.json` 提交到公开仓库。
+## 致谢
 
-## 许可证
+MediaLog 源自 tinazz / zzditto 的 [MovieLog](https://github.com/zzditto/MovieLog)：年份文件、TMDB 搜索和最初的卡片墙都出自原作。游戏、书籍、在墙上修改和界面语言是这里加的。
 
-MIT。本 fork 保留原 MovieLog 的 MIT License 和版权声明。
+本产品使用 TMDB API，但未经 TMDB 认可或认证。
+
+[MIT 许可证](LICENSE)

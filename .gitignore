@@ -35,7 +35,11 @@ tmp/
 backups/
 release-assets/
 icon-previews/
-docs/
+docs/*
+!docs/DATA_FORMAT.md
+!docs/DEVELOPMENT.md
+!docs/images/
+!docs/images/*
 .superpowers/
 .qoder/
 .codegraph/

@@ -22,11 +22,15 @@ MediaLog is currently a beta fork of [MovieLog](https://github.com/zzditto/Movie
 
 - Unified card wall with top-level tabs for Media, Games, and Books
 - Movie and TV record creation through TMDB
+- Add new movie or TV records from the card wall
+- Add game and book records manually from the card wall
+- Search records already added to the current card-wall tab
 - Search and add movies directly from the card wall
 - Click movie, TV, or anime cards to update status, date, rating, platform, and review
 - Game library display from `gamelog.json`, including playtime fields
 - Book library display from `booklog.json`, compatible with Open Library / Google Books style metadata
 - Mode-aware filters for year, category/platform/type, status, and sorting
+- Sort by watched date, added date, release/published date, rating, or title
 - Obsidian-style icon sort menu
 - Local and remote cover image support
 - Responsive layout for poster covers and Steam-style wide game images

@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.2.6]
+
+Please update before editing on the wall: in 0.2.0 to 0.2.5, saving a film or show with empty fields could remove a line of its record.
+
+### 修复
+
+- Editing on the wall changes only the lines of the fields you changed. Empty fields no longer swallow the next line, and English records are stored as well.
+- Adding a film or show keeps everything else in the year file: text above the records, sections of your own, and Windows line ends.
+- A change that arrives from another device while you edit is kept. If a save fails, the dialog comes back with what you typed.
+- A section of your own below a record is no longer taken for its review, whatever the size of its heading.
+- A review that would not come back whole is refused before it is saved, and the text stays in the dialog: a heading right below a line of dashes, or the heading of the watch record.
+- Switching tabs quickly always shows the last tab you chose, and a title with two pairs of brackets is shown whole.
+- Adding a game or book leaves the other entries of the JSON file as they were written.
+- "Today" is the day where you are, not in London.
+- Cards show a dash instead of 0.0 when there is no score, and hours played for games. The current tab is easy to see in the dark theme.
+
+## [0.2.5] - 2026-08-24
+
+### 新增
+
+- Keep the search icon for searching existing records in the current card-wall tab.
+- Expand the add-record menu with manual game and book record creation.
+- Persist manually created game and book records to the configured JSON files with an added timestamp.
+
+## [0.2.4] - 2026-08-24
+
+### 新增
+
+- Add added-date sorting to the card wall, including newest-first and oldest-first options.
+- Add a card-wall "Add new record" menu for movie and TV show records.
+- Read common added/created/record date fields from game and book JSON records, with a source-note creation-time fallback.
+
 ## [0.2.3] - 2026-07-27
 
 ### 新增

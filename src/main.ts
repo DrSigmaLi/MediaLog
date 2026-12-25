@@ -1,5 +1,5 @@
-import { App, Modal, Notice, Plugin, Setting, TFile, requestUrl, setIcon } from 'obsidian';
-import { PluginSettings, DEFAULT_SETTINGS, normalizeCardWallIcon } from './types';
+import { App, Modal, Notice, Plugin, Setting, TFile, normalizePath, requestUrl, setIcon } from 'obsidian';
+import { PluginSettings, DEFAULT_SETTINGS, defaultTmdbLanguage, normalizeCardWallIcon } from './types';
 import { MediaLogSettingTab } from './settings';
 import { SearchModal } from './search-modal';
 import { getMovieDetails, getTVShowDetails, getSeasonDetails, initTmdbCache, getTmdbCacheForPersist, setTmdbCachePersistCallback, TmdbCacheEntry } from './tmdb-api';
@@ -12,24 +12,26 @@ import {
     UserRecordInput
 } from './record-generator';
 import { MediaLogView, VIEW_TYPE_MEDIALOG } from './card-wall-view';
-import { reportError } from './utils';
-import { t } from './i18n';
+import { localToday, reportError } from './utils';
+import { resolveUiLanguage, t } from './i18n';
 
 class AddRecordModal extends Modal {
     private result: UserRecordInput;
     private onSubmit: (result: UserRecordInput) => void;
     private pluginSettings: PluginSettings;
+    private yearTyped = false;
 
-    constructor(app: App, pluginSettings: PluginSettings, onSubmit: (result: UserRecordInput) => void) {
+    constructor(app: App, pluginSettings: PluginSettings, onSubmit: (result: UserRecordInput) => void, initial?: UserRecordInput) {
         super(app);
         this.pluginSettings = pluginSettings;
         this.onSubmit = onSubmit;
         this.result = {
-            year: new Date().getFullYear().toString(),
-            watchDate: new Date().toISOString().split('T')[0],
+            year: localToday().substring(0, 4),
+            watchDate: localToday(),
             rating: '',
             platform: '',
-            status: 'completed'
+            status: 'completed',
+            ...initial
         };
     }
 
@@ -42,7 +44,10 @@ class AddRecordModal extends Modal {
             .setDesc(t(this.pluginSettings, 'modal.year.desc'))
             .addText(text => text
                 .setValue(this.result.year || '')
-                .onChange(value => this.result.year = value));
+                .onChange(value => {
+                    this.result.year = value;
+                    this.yearTyped = true;
+                }));
 
         new Setting(contentEl)
             .setName(t(this.pluginSettings, 'modal.watchDate.name'))
@@ -81,6 +86,12 @@ class AddRecordModal extends Modal {
                 .setButtonText(t(this.pluginSettings, 'modal.submit'))
                 .setCta()
                 .onClick(() => {
+                    const year = this.result.year?.match(/\d{4}/)?.[0];
+                    const dateYear = this.result.watchDate?.match(/\d{4}/)?.[0];
+                    if (this.yearTyped && year && dateYear && year !== dateYear) {
+                        new Notice(t(this.pluginSettings, 'error.yearConflict', { year, date: this.result.watchDate || '' }));
+                        return;
+                    }
                     this.close();
                     this.onSubmit(this.result);
                 }));
@@ -96,6 +107,7 @@ export default class MovieLogPlugin extends Plugin {
     settings: PluginSettings;
     private writingPaths = new Set<string>();
     private ribbonIconEl: HTMLElement | null = null;
+    private settingsReadable = true;
 
     async onload() {
         await this.loadSettings();
@@ -109,6 +121,8 @@ export default class MovieLogPlugin extends Plugin {
         this.addSettingTab(new MediaLogSettingTab(this.app, this));
 
 		setTmdbCachePersistCallback(() => {
+			// A settings file that could not be read is left for the user to repair.
+			if (!this.settingsReadable) return;
 			const data = { ...this.settings, _tmdbCache: getTmdbCacheForPersist() };
 			void this.saveData(data);
 		});
@@ -134,30 +148,25 @@ export default class MovieLogPlugin extends Plugin {
                         try {
                             new Notice(t(this.settings, 'notice.fetchingMovie'));
                             const details = await getMovieDetails(result.id, this.settings.tmdbApiKey, this.settings.tmdbLanguage);
-                            new AddRecordModal(this.app, this.settings, (userInput) => {
+                            const ask = (initial?: UserRecordInput) => new AddRecordModal(this.app, this.settings, (userInput) => {
                                 void (async () => {
+                                    let saved = false;
                                     try {
                                         const content = generateMovieRecord(details, this.settings, userInput);
-                                        let finalContent = content;
-                                        if (this.settings.posterCacheEnabled && details.poster_path) {
-                                            const localPath = await this.downloadPoster(details.poster_path, details.id);
-                                            if (localPath) {
-                                                finalContent = content.replace(
-                                                    /!\[宣传海报\|\d+\]\(https:\/\/image\.tmdb\.org\/[^)]+\)/,
-                                                    `![宣传海报|350](${localPath})`
-                                                );
-                                            }
-                                        }
+                                        const finalContent = await this.withLocalPoster(content, details.poster_path, `${details.id}`);
                                         const fileName = generateMovieFileName(details);
-                                        const file = await createRecordFile(this.app, finalContent, this.settings.defaultSaveFolder, fileName, userInput.watchDate || null, 'movie', this.writingPaths);
+                                        const file = await createRecordFile(this.app, finalContent, this.settings.defaultSaveFolder, fileName, userInput.watchDate || userInput.year || null, 'movie', this.writingPaths);
+                                        saved = true;
                                         this.refreshCardWall();
                                         await this.app.workspace.openLinkText(file.path, '', true);
                                         new Notice(t(this.settings, 'notice.created', { name: file.basename }));
                                     } catch (error) {
                                         reportError(t(this.settings, 'error.createRecord'), error);
+                                        if (!saved) ask(userInput);
                                     }
                                 })();
-                            }).open();
+                            }, initial).open();
+                            ask();
                         } catch (error) {
                             reportError(t(this.settings, 'error.fetchMovie'), error);
                         }
@@ -185,33 +194,29 @@ export default class MovieLogPlugin extends Plugin {
                                     try {
                                         new Notice(t(this.settings, 'notice.fetchingSeason'));
                                         const seasonDetails = await getSeasonDetails(showDetails.id, seasonNumber, this.settings.tmdbApiKey, this.settings.tmdbLanguage);
-                                        new AddRecordModal(this.app, this.settings, (userInput) => {
+                                        const ask = (initial?: UserRecordInput) => new AddRecordModal(this.app, this.settings, (userInput) => {
                                             void (async () => {
+                                                let saved = false;
                                                 try {
                                                     const content = generateTVRecord(showDetails, seasonDetails, this.settings, userInput);
-                                                    let finalContent = content;
-                                                    if (this.settings.posterCacheEnabled) {
-                                                        const posterPath = seasonDetails.poster_path || showDetails.poster_path;
-                                                        if (posterPath) {
-                                                            const localPath = await this.downloadPoster(posterPath, showDetails.id);
-                                                            if (localPath) {
-                                                                finalContent = content.replace(
-                                                                    /!\[宣传海报\|\d+\]\(https:\/\/image\.tmdb\.org\/[^)]+\)/,
-                                                                    `![宣传海报|350](${localPath})`
-                                                                );
-                                                            }
-                                                        }
-                                                    }
+                                                    const finalContent = await this.withLocalPoster(
+                                                        content,
+                                                        seasonDetails.poster_path || showDetails.poster_path,
+                                                        `tv-${showDetails.id}-s${seasonNumber}`
+                                                    );
                                                     const fileName = generateTVFileName(showDetails, seasonNumber);
-                                                    const file = await createRecordFile(this.app, finalContent, this.settings.defaultSaveFolder, fileName, userInput.watchDate || null, 'tv', this.writingPaths);
+                                                    const file = await createRecordFile(this.app, finalContent, this.settings.defaultSaveFolder, fileName, userInput.watchDate || userInput.year || null, 'tv', this.writingPaths);
+                                                    saved = true;
                                                     this.refreshCardWall();
                                                     await this.app.workspace.openLinkText(file.path, '', true);
                                                     new Notice(t(this.settings, 'notice.created', { name: file.basename }));
                                                 } catch (error) {
                                                     reportError(t(this.settings, 'error.createRecord'), error);
+                                                    if (!saved) ask(userInput);
                                                 }
                                             })();
-                                        }).open();
+                                        }, initial).open();
+                                        ask();
                                     } catch (error) {
                                         reportError(t(this.settings, 'error.fetchSeason'), error);
                                     }
@@ -226,8 +231,7 @@ export default class MovieLogPlugin extends Plugin {
         });
         this.app.workspace.onLayoutReady(() => {
             const isInSaveFolder = (path: string): boolean => {
-                const saveFolder = this.settings.defaultSaveFolder.replace(/^\/|\/$/g, '');
-                return path.startsWith(saveFolder + '/');
+                return path.startsWith(normalizePath(this.settings.defaultSaveFolder) + '/');
             };
 
             this.registerEvent(
@@ -290,25 +294,47 @@ export default class MovieLogPlugin extends Plugin {
     }
 
     async loadSettings() {
-        const data = (await this.loadData()) as Record<string, unknown> | null;
-        this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
+        // `undefined` means that data.json exists but cannot be read; a missing file gives `null`.
+        const data = (await this.loadData()) as Record<string, unknown> | null | undefined;
+        this.settingsReadable = data !== undefined;
+        if (!this.settingsReadable && this.settings) return;
+        // The open card walls hold this object, so it is filled again and not replaced.
+        this.settings = Object.assign(this.settings ?? {}, DEFAULT_SETTINGS, data ?? {});
         this.settings.cardWallIcon = normalizeCardWallIcon(this.settings.cardWallIcon);
+        if (!data?.tmdbLanguage) this.settings.tmdbLanguage = defaultTmdbLanguage(resolveUiLanguage(this.settings.uiLanguage));
         initTmdbCache((data?._tmdbCache as Record<string, TmdbCacheEntry>) || {});
     }
 
+    /** Another device changed data.json: take it over, or the next save here would undo it. */
+    async onExternalSettingsChange() {
+        await this.loadSettings();
+        this.refreshCardWall();
+    }
+
     async saveSettings() {
+        this.settingsReadable = true;
         const data = { ...this.settings, _tmdbCache: getTmdbCacheForPersist() };
         await this.saveData(data);
         if (this.ribbonIconEl) setIcon(this.ribbonIconEl, this.settings.cardWallIcon);
         this.refreshCardWall();
     }
 
-    private async downloadPoster(posterPath: string, tmdbId: number): Promise<string | null> {
+    private async withLocalPoster(content: string, posterPath: string | null, name: string): Promise<string> {
+        if (!this.settings.posterCacheEnabled || !posterPath) return content;
+        const localPath = await this.downloadPoster(posterPath, name);
+        if (!localPath) return content;
+        return content.replace(
+            /!\[(宣传海报|Poster)\|\d+\]\(https:\/\/image\.tmdb\.org\/[^)]+\)/,
+            (_match, label: string) => `![${label}|350](${localPath})`
+        );
+    }
+
+    private async downloadPoster(posterPath: string, name: string): Promise<string | null> {
         const url = `https://image.tmdb.org/t/p/original${posterPath}`;
         try {
             const response = await requestUrl({ url });
-            const folderPath = `${this.settings.defaultSaveFolder.replace(/^\/|\/$/g, '')}/_posters`;
-            const fileName = `${tmdbId}.jpg`;
+            const folderPath = normalizePath(`${this.settings.defaultSaveFolder}/_posters`);
+            const fileName = `${name}.jpg`;
             const filePath = `${folderPath}/${fileName}`;
 
             await this.app.vault.createFolder(folderPath).catch(() => {});
@@ -319,7 +345,7 @@ export default class MovieLogPlugin extends Plugin {
             await this.app.vault.createBinary(filePath, response.arrayBuffer);
             return filePath;
         } catch {
-            reportError(t(this.settings, 'error.posterDownload'), `tmdb_id=${tmdbId}`);
+            reportError(t(this.settings, 'error.posterDownload'), `tmdb_id=${name}`);
             return null;
         }
     }

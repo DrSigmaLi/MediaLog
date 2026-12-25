@@ -1,8 +1,10 @@
-import { App, TFile } from 'obsidian';
+import { App, TFile, normalizePath } from 'obsidian';
 import { TMDBMovieDetails, TMDBTVShowDetails, TMDBSeasonDetails, PluginSettings, SubHeadingStyle } from './types';
 import { buildPosterUrl } from './tmdb-api';
-import { sortMarkdownRecords } from './sort-records';
+import { insertRecord } from './sort-records';
+import { editText, toUnixLineEnds } from './record-text';
 import { resolveUiLanguage } from './i18n';
+import { localToday, openOrCreateFile } from './utils';
 
 export interface UserRecordInput {
     year?: string;
@@ -22,8 +24,8 @@ export function generateMovieRecord(
     const tmdbLink = `https://www.themoviedb.org/movie/${movie.id}`;
     const genres = movie.genres.map(g => g.name);
     const duration = movie.runtime || 0;
-    const today = new Date().toISOString().split('T')[0];
-    const watchDate = userInput?.watchDate || today;
+    const today = localToday();
+    const watchDate = userInput ? userInput.watchDate || '' : today;
     const status = userInput?.status || 'planned';
     const statusText: Record<string, string> = isEnglish
         ? {
@@ -123,8 +125,8 @@ export function generateTVRecord(
     const seasonRating = season.episodes.length > 0
         ? (season.episodes.reduce((sum, ep) => sum + (ep.vote_average || 0), 0) / season.episodes.length).toFixed(1)
         : '0.0';
-    const today = new Date().toISOString().split('T')[0];
-    const watchDate = userInput?.watchDate || today;
+    const today = localToday();
+    const watchDate = userInput ? userInput.watchDate || '' : today;
     const status = userInput?.status || 'planned';
     const statusText: Record<string, string> = isEnglish
         ? {
@@ -226,15 +228,10 @@ export async function appendToYearFile(
     writingPaths: Set<string>,
     isEnglish: boolean = false
 ): Promise<TFile> {
-    const folderPath = folder.replace(/^\/|\/$/g, '');
-    const year = watchDate ? watchDate.substring(0, 4) : new Date().getFullYear().toString();
-    const filePath = `${folderPath}/${year}.md`;
-
-    await app.vault.createFolder(folderPath).catch(() => {});
-
-	let file = app.vault.getAbstractFileByPath(filePath);
-	if (!file) {
-		const initialContent = `---
+    const year = watchDate?.match(/\d{4}/)?.[0] ?? localToday().substring(0, 4);
+    const filePath = normalizePath(`${folder}/${year}.md`);
+    const record = toUnixLineEnds(content);
+    const initialContent = `---
 year: ${year}
 total_movies: ${contentType === 'movie' ? 1 : 0}
 total_tv_shows: ${contentType === 'tv' ? 1 : 0}
@@ -242,55 +239,29 @@ total_tv_shows: ${contentType === 'tv' ? 1 : 0}
 
 # ${year}${isEnglish ? ' Media Log' : '年观影记录'}
 
-${content}
+${record}
 `;
-		try {
-			writingPaths.add(filePath);
-			const created = await app.vault.create(filePath, initialContent);
-			return created;
-		} finally {
-			writingPaths.delete(filePath);
-		}
-	}
 
-    if (!(file instanceof TFile)) {
-        throw new Error(`路径不是文件: ${filePath}`);
-    }
-
-    const existingContent = await app.vault.read(file);
-    const isMovie = contentType === 'movie';
-    const updatedContent = updateYearFileStats(existingContent, isMovie);
-
-    const insertAfter = isEnglish ? `# ${year} Media Log\n\n` : `# ${year}年观影记录\n\n`;
-    const insertIndex = updatedContent.indexOf(insertAfter);
-    let newContent: string;
-    if (insertIndex !== -1) {
-        const afterHeader = insertIndex + insertAfter.length;
-        newContent = updatedContent.substring(0, afterHeader) + content + '\n\n' + updatedContent.substring(afterHeader);
-    } else {
-        newContent = updatedContent + '\n\n' + content;
-    }
-
-    const sortedContent = sortMarkdownRecords(newContent);
-
+    writingPaths.add(filePath);
     try {
-        writingPaths.add(file.path);
-        await app.vault.modify(file, sortedContent);
+        const file = await openOrCreateFile(app, filePath);
+        // One closed step: what another edit or a sync program wrote before it is read here and kept.
+        await app.vault.process(file, (existing) => editText(existing, (text) => text.trim()
+            ? insertRecord(updateYearFileStats(text, contentType === 'movie'), record)
+            : initialContent));
+        return file;
     } finally {
-        writingPaths.delete(file.path);
+        writingPaths.delete(filePath);
     }
-    return file;
 }
 
+/** Count one more in the front matter. The same words in a note or a review are not a counter. */
 function updateYearFileStats(content: string, isMovie: boolean): string {
-    const field = isMovie ? 'total_movies' : 'total_tv_shows';
-    const regex = new RegExp(`(${field}:\\s*)(\\d+)`);
-    const match = content.match(regex);
-    if (match && match[2] !== undefined) {
-        const current = parseInt(match[2], 10);
-        return content.replace(regex, `$1${current + 1}`);
-    }
-    return content;
+    const frontMatter = content.match(/^\s*---[^\S\n]*\n[\s\S]*?\n---[^\S\n]*(?:\n|$)/)?.[0];
+    if (!frontMatter) return content;
+    const field = new RegExp(`^(${isMovie ? 'total_movies' : 'total_tv_shows'}:[^\\S\\n]*)(\\d+)`, 'm');
+    return frontMatter.replace(field, (_line, name: string, count: string) => `${name}${parseInt(count, 10) + 1}`)
+        + content.substring(frontMatter.length);
 }
 
 export async function createRecordFile(

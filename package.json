@@ -1,6 +1,6 @@
 {
 	"name": "medialog",
-	"version": "0.2.3",
+	"version": "0.2.6",
 	"description": "Track movies, TV shows, games, and books in a unified Obsidian card wall",
 	"author": "DrSigmaLi",
 	"main": "main.js",
@@ -9,7 +9,8 @@
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
-		"lint": "eslint ."
+		"lint": "eslint .",
+		"test": "node tests/run.mjs"
 	},
 	"keywords": [],
 	"license": "MIT",

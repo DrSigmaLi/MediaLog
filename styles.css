@@ -297,8 +297,8 @@
 }
 
 .movielog-header-left {
-    flex: 1 1 260px;
-    min-width: 220px;
+    flex: 1 1 0;
+    min-width: min-content;
 }
 
 .movielog-stats-title {
@@ -693,7 +693,6 @@
 /* ===== Media Mode Tabs ===== */
 .movielog-mode-tabs {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     margin-bottom: 4px;
@@ -715,6 +714,10 @@
 .movielog-mode-tab.is-active {
     color: var(--text-normal);
     background: var(--background-modifier-hover);
+}
+
+.movielog-mode-tab.is-active {
+    box-shadow: inset 0 -3px 0 var(--interactive-accent);
 }
 
 .movielog-year-filter {

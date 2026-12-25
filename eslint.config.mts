@@ -26,6 +26,7 @@ export default tseslint.config(
 		"node_modules",
 		"dist",
 		"release-assets",
+		"tests",
 		".opencode",
 		"esbuild.config.mjs",
 		"eslint.config.js",

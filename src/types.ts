@@ -65,6 +65,7 @@ export enum WatchStatus {
 
 export enum SortBy {
     WATCH_DATE = 'watch_date',
+    ADDED_DATE = 'added_date',
     TITLE = 'title',
     RATING = 'rating',
     RELEASE_DATE = 'release_date'
@@ -175,3 +176,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
     subHeadingStyle: SubHeadingStyle.BOLD,
     posterCacheEnabled: false
 };
+
+/** Until the user picks one: titles in the language of the interface, or in English if the settings do not offer it. */
+export function defaultTmdbLanguage(uiLanguage: string): string {
+    return ['zh-CN', 'zh-TW', 'en-US', 'ja-JP', 'ko-KR'].includes(uiLanguage) ? uiLanguage : 'en-US';
+}

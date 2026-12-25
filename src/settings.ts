@@ -1,6 +1,6 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
 import MovieLogPlugin from './main';
-import { CARD_WALL_ICON_OPTIONS, SortBy, SubHeadingStyle, normalizeCardWallIcon } from './types';
+import { CARD_WALL_ICON_OPTIONS, DEFAULT_SETTINGS, SortBy, SubHeadingStyle, normalizeCardWallIcon } from './types';
 import { normalizeUiLanguage, SUPPORTED_UI_LANGUAGES, t } from './i18n';
 
 export class MediaLogSettingTab extends PluginSettingTab {
@@ -84,7 +84,7 @@ export class MediaLogSettingTab extends PluginSettingTab {
                 .setPlaceholder('Media/movie tracker/movie log')
                 .setValue(this.plugin.settings.defaultSaveFolder)
                 .onChange(async (value) => {
-                    this.plugin.settings.defaultSaveFolder = value.trim() || 'Media/movie tracker/movie log';
+                    this.plugin.settings.defaultSaveFolder = value.trim() || DEFAULT_SETTINGS.defaultSaveFolder;
                     await this.plugin.saveSettings();
                 }));
 
@@ -95,7 +95,7 @@ export class MediaLogSettingTab extends PluginSettingTab {
                 .setPlaceholder('Media/game tracker/game log/gamelog.json')
                 .setValue(this.plugin.settings.gameLogPath)
                 .onChange(async (value) => {
-                    this.plugin.settings.gameLogPath = value.trim() || 'Media/game tracker/game log/gamelog.json';
+                    this.plugin.settings.gameLogPath = value.trim() || DEFAULT_SETTINGS.gameLogPath;
                     await this.plugin.saveSettings();
                 }));
 
@@ -106,7 +106,7 @@ export class MediaLogSettingTab extends PluginSettingTab {
                 .setPlaceholder('Media/book tracker/book log/booklog.json')
                 .setValue(this.plugin.settings.bookLogPath)
                 .onChange(async (value) => {
-                    this.plugin.settings.bookLogPath = value.trim() || 'Media/book tracker/book log/booklog.json';
+                    this.plugin.settings.bookLogPath = value.trim() || DEFAULT_SETTINGS.bookLogPath;
                     await this.plugin.saveSettings();
                 }));
 
@@ -130,6 +130,7 @@ export class MediaLogSettingTab extends PluginSettingTab {
             .setDesc(t(this.plugin.settings, 'settings.sort.desc'))
             .addDropdown(dropdown => dropdown
                 .addOption(SortBy.WATCH_DATE, t(this.plugin.settings, 'settings.sort.watchDate'))
+                .addOption(SortBy.ADDED_DATE, t(this.plugin.settings, 'settings.sort.addedDate'))
                 .addOption(SortBy.TITLE, t(this.plugin.settings, 'settings.sort.title'))
                 .addOption(SortBy.RATING, t(this.plugin.settings, 'settings.sort.rating'))
                 .addOption(SortBy.RELEASE_DATE, t(this.plugin.settings, 'settings.sort.releaseDate'))
